@@ -1,0 +1,11 @@
+{
+  "countdown_normal": {
+    "sounds": ["mystrixcore:countdown_normal"]
+  },
+  "countdown_warning": {
+    "sounds": ["mystrixcore:countdown_warning"]
+  },
+  "countdown_final": {
+    "sounds": ["mystrixcore:countdown_final"]
+  }
+}

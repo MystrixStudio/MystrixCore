@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "mystrixcore",
+  "version": "${version}",
+  "name": "MystrixCore",
+  "description": "Shared Fabric 1.21.1 runtime for Mystrix mods: networking, HUD, synchronized state/config, timers, stages, camera/cinematics and vanish.",
+  "authors": [
+    "MystrixStudio"
+  ],
+  "contact": {
+    "sources": "https://github.com/MystrixStudio"
+  },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/mystrixcore/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      {
+        "value": "com.mystrixcore.MystrixCore",
+        "adapter": "kotlin"
+      }
+    ],
+    "client": [
+      {
+        "value": "com.mystrixcore.client.MystrixCoreClient",
+        "adapter": "kotlin"
+      }
+    ]
+  },
+  "mixins": [
+    {
+      "config": "mystrixcore.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "fabric-language-kotlin": "*"
+  }
+}
