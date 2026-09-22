@@ -29,6 +29,7 @@ public final class GlobalTimerService {
     private static long generation;
     private static int lastDisplayedSecond = -1;
     private static boolean visible = true;
+    private static boolean soundEnabled = false;
 
     private GlobalTimerService() {}
 
@@ -48,7 +49,10 @@ public final class GlobalTimerService {
         lastDisplayedSecond = durationSeconds;
         visible = true;
         broadcastIfVisible(server, currentPacket(TimerSyncPayload.SoundCue.NONE));
-        notifyOperators(server, TimerMessages.info("Countdown iniciado: " + formatDuration(durationSeconds) + "."));
+        notifyOperators(server, TimerMessages.info(
+                "Countdown iniciado: " + formatDuration(durationSeconds)
+                        + " | sonido=" + (soundEnabled ? "on" : "off") + "."
+        ));
         scheduleNextWake(generation);
         return true;
     }
@@ -189,6 +193,29 @@ public final class GlobalTimerService {
         return true;
     }
 
+    /** Enables or disables countdown warning/final sounds. The preference survives timer reset. */
+    public static synchronized boolean setSoundEnabled(MinecraftServer server, boolean enabled) {
+        if (server == null) return false;
+        soundEnabled = enabled;
+
+        // Invalidate any pending wake so the scheduler immediately follows the new sound policy.
+        generation++;
+        CoreSchedulerService.cancel(WAKE_KEY);
+        if (state == TimerState.RUNNING && mode == TimerMode.COUNTDOWN) {
+            scheduleNextWake(generation);
+        }
+
+        // A NONE packet also stops a currently playing timer cue on the client.
+        if (visible && state != TimerState.IDLE) {
+            broadcast(server, currentPacket(TimerSyncPayload.SoundCue.NONE));
+        }
+
+        notifyOperators(server, enabled
+                ? TimerMessages.success("Sonido del timer ACTIVADO.")
+                : TimerMessages.warning("Sonido del timer DESACTIVADO."));
+        return true;
+    }
+
     public static synchronized void onPlayerLogin(ServerPlayer player) {
         if (player != null) sendIfSupported(player, visible ? currentPacket(TimerSyncPayload.SoundCue.NONE) : TimerSyncPayload.hidden());
     }
@@ -203,12 +230,15 @@ public final class GlobalTimerService {
     public static synchronized boolean isFinished() { return state == TimerState.FINISHED; }
     public static synchronized boolean isStopwatch() { return mode == TimerMode.STOPWATCH; }
     public static synchronized boolean isVisible() { return visible; }
+    public static synchronized boolean isSoundEnabled() { return soundEnabled; }
 
     public static synchronized int secondsRemaining() { return secondsValue(); }
     public static synchronized int secondsValue() { return secondsForTicks(currentTicksInternal()); }
 
     public static synchronized String statusText() {
-        if (state == TimerState.IDLE) return "No hay ningún timer activo.";
+        if (state == TimerState.IDLE) {
+            return "No hay ningún timer activo. | sonido=" + (soundEnabled ? "on" : "off");
+        }
         String stateText = switch (state) {
             case RUNNING -> "RUNNING";
             case PAUSED -> "PAUSED";
@@ -219,7 +249,8 @@ public final class GlobalTimerService {
         return "Modo=" + mode.name().toLowerCase(Locale.ROOT)
                 + " | estado=" + stateText
                 + " | valor=" + formatDuration(secondsValue())
-                + " | hud=" + (visible ? "visible" : "oculto");
+                + " | hud=" + (visible ? "visible" : "oculto")
+                + " | sonido=" + (soundEnabled ? "on" : "off");
     }
 
     private static synchronized void wake(long expectedGeneration) {
@@ -232,8 +263,9 @@ public final class GlobalTimerService {
             finish(server);
             return;
         }
+
         int seconds = secondsForTicks(remaining);
-        if (seconds <= WARNING_SECONDS && seconds != lastDisplayedSecond) {
+        if (soundEnabled && seconds <= WARNING_SECONDS && seconds != lastDisplayedSecond) {
             lastDisplayedSecond = seconds;
             broadcastIfVisible(server, currentPacket(TimerSyncPayload.SoundCue.WARNING));
         }
@@ -249,7 +281,10 @@ public final class GlobalTimerService {
         lastDisplayedSecond = 0;
         CoreSchedulerService.cancel(WAKE_KEY);
         if (visible) {
-            broadcast(server, new TimerSyncPayload(TimerSyncPayload.DisplayState.FINISHED, 0, TimerSyncPayload.SoundCue.FINAL));
+            TimerSyncPayload.SoundCue cue = soundEnabled
+                    ? TimerSyncPayload.SoundCue.FINAL
+                    : TimerSyncPayload.SoundCue.NONE;
+            broadcast(server, new TimerSyncPayload(TimerSyncPayload.DisplayState.FINISHED, 0, cue));
         }
         notifyOperators(server, TimerMessages.success("¡Tiempo terminado!"));
         long expectedGeneration = generation;
@@ -269,6 +304,9 @@ public final class GlobalTimerService {
         int delay;
         if (remaining <= 0) {
             delay = 1;
+        } else if (!soundEnabled) {
+            // With sounds disabled the client interpolates the HUD locally, so the server only wakes at zero.
+            delay = remaining;
         } else {
             int seconds = secondsForTicks(remaining);
             if (seconds > WARNING_SECONDS) {
