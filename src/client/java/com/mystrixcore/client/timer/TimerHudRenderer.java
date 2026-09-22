@@ -1,5 +1,6 @@
 package com.mystrixcore.client.timer;
 
+import com.mystrixcore.client.ui.MystrixUiStyle;
 import com.mystrixcore.timer.network.ScopedTimerSyncPayload;
 import com.mystrixcore.timer.network.TimerSyncPayload;
 import com.mystrixcore.timer.registry.TimerSounds;
@@ -17,8 +18,7 @@ import java.util.Map;
 
 /** Renders legacy global timers and region-scoped timers without two HUDs fighting each other. */
 public final class TimerHudRenderer {
-    private static final int TOP_OFFSET = 4;
-    private static final int TEXT_COLOR = 0xFFFFFFFF;
+    private static final int TOP_OFFSET = 6;
 
     private static TimerSyncPayload.DisplayState globalState = TimerSyncPayload.DisplayState.HIDDEN;
     private static int globalSeconds;
@@ -28,6 +28,7 @@ public final class TimerHudRenderer {
 
     private static SoundInstance currentSound;
     private static int lastFormattedSeconds = Integer.MIN_VALUE;
+    private static TimerSyncPayload.DisplayState lastFormattedState = null;
     private static String cachedText = "00:00";
 
     private TimerHudRenderer() {
@@ -71,14 +72,28 @@ public final class TimerHudRenderer {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.options.hideGui) return;
 
-        if (view.seconds != lastFormattedSeconds) {
+        if (view.seconds != lastFormattedSeconds || view.state != lastFormattedState) {
             cachedText = (view.state == TimerSyncPayload.DisplayState.PAUSED ? "PAUSA · " : "") + formatDuration(view.seconds);
             lastFormattedSeconds = view.seconds;
+            lastFormattedState = view.state;
         }
 
         Font font = minecraft.font;
-        int x = (graphics.guiWidth() - font.width(cachedText)) / 2;
-        graphics.drawString(font, cachedText, x, TOP_OFFSET, TEXT_COLOR, true);
+        int boxW = Math.max(94, font.width(cachedText) + 24);
+        int boxH = 24;
+        int x = (graphics.guiWidth() - boxW) / 2;
+        int color = urgencyColor(view);
+
+        MystrixUiStyle.panel(graphics, x, TOP_OFFSET, boxW, boxH, 0);
+        graphics.fill(x, TOP_OFFSET, x + boxW, TOP_OFFSET + 2, color);
+        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, TOP_OFFSET + 8, color);
+    }
+
+    private static int urgencyColor(View view) {
+        if (view.state == TimerSyncPayload.DisplayState.PAUSED) return MystrixUiStyle.WARNING;
+        if (view.seconds <= 10) return MystrixUiStyle.ERROR;
+        if (view.seconds <= 30) return MystrixUiStyle.WARNING;
+        return MystrixUiStyle.TEXT;
     }
 
     private static View activeView() {
@@ -106,6 +121,7 @@ public final class TimerHudRenderer {
 
     private static void invalidateTextCache() {
         lastFormattedSeconds = Integer.MIN_VALUE;
+        lastFormattedState = null;
     }
 
     private static void playCue(TimerSyncPayload.SoundCue cue) {
