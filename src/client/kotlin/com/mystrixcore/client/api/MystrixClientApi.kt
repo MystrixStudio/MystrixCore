@@ -3,10 +3,9 @@ package com.mystrixcore.client.api
 import com.mystrixcore.client.hud.HudElement
 import com.mystrixcore.client.hud.MystrixHud
 import com.mystrixcore.client.network.ClientCoreNetworking
-import com.mystrixcore.client.ui.CoreDiagnosticsScreen
-import net.minecraft.client.Minecraft
 import java.util.function.Consumer
 
+/** Client API only; administration is intentionally command-first on the server. */
 object MystrixClientApi {
     @JvmStatic fun registerHud(element: HudElement) = MystrixHud.register(element)
     @JvmStatic fun unregisterHud(id: String) = MystrixHud.unregister(id)
@@ -24,10 +23,4 @@ object MystrixClientApi {
     @JvmStatic fun serverApiVersion(): String = ClientCoreState.serverApiVersion
     @JvmStatic fun lastNetworkAction(): String = ClientCoreState.lastNetworkAction
     @JvmStatic fun lastNetworkError(): String = ClientCoreState.lastNetworkError
-
-    @JvmStatic
-    fun openDiagnostics() {
-        val client = Minecraft.getInstance()
-        client.execute { client.setScreen(CoreDiagnosticsScreen(client.screen)) }
-    }
 }
