@@ -2,6 +2,7 @@ package com.mystrixcore.timer.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mystrixcore.timer.TimerModule;
 import com.mystrixcore.timer.service.GlobalTimerService;
 import com.mystrixcore.timer.util.DurationParser;
@@ -10,38 +11,78 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 
+/** OP-only global timer commands. */
 public final class TimerCommand {
-    private TimerCommand() {
-    }
+    private TimerCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("addicional")
-                .requires(source -> source.hasPermission(TimerModule.OPERATOR_PERMISSION_LEVEL))
-                .then(Commands.literal("timer")
-                        .executes(context -> timerStatus(context.getSource()))
-                        .then(Commands.literal("pause").executes(context -> pauseTimer(context.getSource())))
-                        .then(Commands.literal("resume").executes(context -> resumeTimer(context.getSource())))
-                        .then(Commands.literal("stop").executes(context -> stopTimer(context.getSource())))
-                        .then(Commands.literal("status").executes(context -> timerStatus(context.getSource())))
-                        .then(Commands.argument("time", StringArgumentType.word())
-                                .executes(context -> startTimer(context.getSource(), StringArgumentType.getString(context, "time"))))));
+        dispatcher.register(root("mystrix"));
+        // Legacy alias kept so old event scripts continue to work.
+        dispatcher.register(root("addicional"));
     }
 
-    private static int startTimer(CommandSourceStack source, String input) {
-        final int seconds;
-        try {
-            seconds = DurationParser.parseSeconds(input, TimerModule.TIMER_MAX_SECONDS);
-        } catch (IllegalArgumentException exception) {
-            source.sendFailure(TimerMessages.error(exception.getMessage()));
+    private static LiteralArgumentBuilder<CommandSourceStack> root(String rootName) {
+        return Commands.literal(rootName)
+                .requires(source -> source.hasPermission(TimerModule.OPERATOR_PERMISSION_LEVEL))
+                .then(timerNode());
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> timerNode() {
+        return Commands.literal("timer")
+                .executes(context -> timerStatus(context.getSource()))
+                // Legacy: /mystrix timer 10m means countdown 10m.
+                .then(Commands.argument("time", StringArgumentType.word())
+                        .executes(context -> startCountdown(context.getSource(), StringArgumentType.getString(context, "time"))))
+                .then(Commands.literal("countdown")
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> startCountdown(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("stopwatch")
+                        .then(Commands.literal("start")
+                                .executes(context -> startStopwatch(context.getSource(), "0s"))
+                                .then(Commands.argument("time", StringArgumentType.word())
+                                        .executes(context -> startStopwatch(context.getSource(), StringArgumentType.getString(context, "time"))))))
+                .then(Commands.literal("pause").executes(context -> pauseTimer(context.getSource())))
+                .then(Commands.literal("resume").executes(context -> resumeTimer(context.getSource())))
+                .then(Commands.literal("stop").executes(context -> stopTimer(context.getSource())))
+                .then(Commands.literal("reset").executes(context -> resetTimer(context.getSource())))
+                .then(Commands.literal("status").executes(context -> timerStatus(context.getSource())))
+                .then(Commands.literal("show").executes(context -> showTimer(context.getSource())))
+                .then(Commands.literal("hide").executes(context -> hideTimer(context.getSource())))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> setTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("add")
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> addTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("remove")
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> removeTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("help").executes(context -> help(context.getSource())));
+    }
+
+    private static int startCountdown(CommandSourceStack source, String input) {
+        Integer seconds = parse(source, input, false);
+        if (seconds == null) return 0;
+        if (!GlobalTimerService.startCountdown(source.getServer(), seconds)) {
+            source.sendFailure(TimerMessages.error("No se pudo iniciar el countdown."));
             return 0;
         }
-        GlobalTimerService.start(source.getServer(), seconds);
+        return 1;
+    }
+
+    private static int startStopwatch(CommandSourceStack source, String input) {
+        Integer seconds = parse(source, input, true);
+        if (seconds == null) return 0;
+        if (!GlobalTimerService.startStopwatch(source.getServer(), seconds)) {
+            source.sendFailure(TimerMessages.error("No se pudo iniciar el cronómetro."));
+            return 0;
+        }
         return 1;
     }
 
     private static int pauseTimer(CommandSourceStack source) {
         if (!GlobalTimerService.pause(source.getServer())) {
-            source.sendFailure(TimerMessages.error("No hay un temporizador en ejecución para pausar."));
+            source.sendFailure(TimerMessages.error("No hay un timer RUNNING para pausar."));
             return 0;
         }
         return 1;
@@ -49,7 +90,7 @@ public final class TimerCommand {
 
     private static int resumeTimer(CommandSourceStack source) {
         if (!GlobalTimerService.resume(source.getServer())) {
-            source.sendFailure(TimerMessages.error("No hay un temporizador pausado para reanudar."));
+            source.sendFailure(TimerMessages.error("No hay un timer PAUSED para reanudar."));
             return 0;
         }
         return 1;
@@ -57,9 +98,56 @@ public final class TimerCommand {
 
     private static int stopTimer(CommandSourceStack source) {
         if (!GlobalTimerService.stop(source.getServer())) {
-            source.sendFailure(TimerMessages.error("No hay ningún temporizador activo."));
+            source.sendFailure(TimerMessages.error("No hay ningún timer para detener."));
             return 0;
         }
+        return 1;
+    }
+
+    private static int resetTimer(CommandSourceStack source) {
+        if (!GlobalTimerService.reset(source.getServer())) {
+            source.sendFailure(TimerMessages.error("No había ningún timer activo; el HUD igualmente quedó limpio."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int setTimer(CommandSourceStack source, String input) {
+        Integer seconds = parse(source, input, true);
+        if (seconds == null) return 0;
+        return GlobalTimerService.setSeconds(source.getServer(), seconds) ? 1 : 0;
+    }
+
+    private static int addTimer(CommandSourceStack source, String input) {
+        Integer seconds = parse(source, input, false);
+        if (seconds == null) return 0;
+        if (!GlobalTimerService.addSeconds(source.getServer(), seconds)) {
+            source.sendFailure(TimerMessages.error("No se pudo añadir tiempo: revisa estado o límite máximo."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int removeTimer(CommandSourceStack source, String input) {
+        Integer seconds = parse(source, input, false);
+        if (seconds == null) return 0;
+        if (!GlobalTimerService.removeSeconds(source.getServer(), seconds)) {
+            source.sendFailure(TimerMessages.error("No se pudo retirar tiempo: no hay timer activo."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int showTimer(CommandSourceStack source) {
+        if (!GlobalTimerService.show(source.getServer())) {
+            source.sendFailure(TimerMessages.error("No hay timer para mostrar."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int hideTimer(CommandSourceStack source) {
+        GlobalTimerService.hide(source.getServer());
         return 1;
     }
 
@@ -69,5 +157,25 @@ public final class TimerCommand {
                 : TimerMessages.warning(GlobalTimerService.statusText());
         source.sendSuccess(() -> status, false);
         return 1;
+    }
+
+    private static int help(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("§dMystrix Timer §7(OP)"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer countdown <10m|01:30|90s> §8- cuenta regresiva"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer stopwatch start [tiempo] §8- cronómetro ascendente"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer pause|resume|stop|reset|status"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer set|add|remove <tiempo>"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer show|hide §8- solo controla el HUD, no el estado"), false);
+        return 1;
+    }
+
+    private static Integer parse(CommandSourceStack source, String input, boolean allowZero) {
+        if (allowZero && (input.equals("0") || input.equals("0s") || input.equals("00:00"))) return 0;
+        try {
+            return DurationParser.parseSeconds(input, TimerModule.TIMER_MAX_SECONDS);
+        } catch (IllegalArgumentException exception) {
+            source.sendFailure(TimerMessages.error(exception.getMessage()));
+            return null;
+        }
     }
 }
