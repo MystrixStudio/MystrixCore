@@ -23,12 +23,20 @@ object ClientCoreNetworking {
 
     fun registerReceiver() {
         ClientPlayNetworking.registerGlobalReceiver(CoreS2CPayload.TYPE) { payload, _ ->
-            val action = try { CoreNetworking.normalizeAction(payload.action) } catch (_: Throwable) { return@registerGlobalReceiver }
+            val action = try {
+                CoreNetworking.normalizeAction(payload.action)
+            } catch (t: Throwable) {
+                ClientCoreState.recordNetworkError("invalid_action", t)
+                return@registerGlobalReceiver
+            }
+
+            ClientCoreState.recordNetworkAction(action)
             try {
                 if (!handleBuiltin(action, payload.json)) {
                     customHandlers[action]?.accept(payload.json)
                 }
             } catch (t: Throwable) {
+                ClientCoreState.recordNetworkError(action, t)
                 MystrixCore.LOGGER.error("S2C handler '{}' failed", action, t)
             }
         }
@@ -44,6 +52,9 @@ object ClientCoreNetworking {
     fun unregisterCustomHandler(action: String) {
         customHandlers.remove(CoreNetworking.normalizeAction(action))
     }
+
+    @JvmStatic
+    fun registeredCustomActions(): List<String> = customHandlers.keys().toList().sorted()
 
     @JvmStatic
     fun send(action: String, json: String = "{}") {
@@ -71,7 +82,7 @@ object ClientCoreNetworking {
             }
             "mystrixcore:mission_title" -> {
                 ClientCoreState.missionTitle = obj["text"].asString
-                ClientCoreState.missionTitleUntilMs = System.currentTimeMillis() + obj["durationMs"].asLong
+                ClientCoreState.missionTitleUntilMs = System.currentTimeMillis() + obj["durationMs"].asLong.coerceAtLeast(0L)
             }
             "mystrixcore:perspective" -> {
                 val perspective = CorePerspective.valueOf(obj["value"].asString)
