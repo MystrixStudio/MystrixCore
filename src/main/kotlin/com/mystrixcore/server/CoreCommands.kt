@@ -113,7 +113,7 @@ object CoreCommands {
         val modules = MystrixCoreApi.modules().snapshot()
         val stats = CoreNetworking.stats()
         source.sendSuccess({ Component.literal(
-            "§dMystrixCore §fv${MystrixCoreApi.API_VERSION} §8| §7protocol=${CoreNetworking.PROTOCOL_VERSION} §8| §7modules=${modules.size} §8| §7clients=${stats.connectedClients()} §8| §7scheduler=${MystrixCoreApi.schedulerPendingTasks()}/${MystrixCoreApi.schedulerMaxTasksPerTick()} §8| §7storage=${if (MystrixCoreApi.storage().isAttached) "§aOK" else "§cOFF"}"
+            "§dMystrixCore §fv${MystrixCoreApi.API_VERSION} §8| §7protocol=${CoreNetworking.PROTOCOL_VERSION} §8| §7modules=${modules.size} §8| §7clients=${stats.negotiatedClients()} §8| §7scheduler=${MystrixCoreApi.schedulerPendingTasks()}/${MystrixCoreApi.schedulerMaxTasksPerTick()} §8| §7storage=${if (MystrixCoreApi.storage().isAttached) "§aOK" else "§cOFF"}"
         ) }, false)
         return 1
     }
@@ -151,7 +151,7 @@ object CoreCommands {
     private fun networkStatus(source: net.minecraft.commands.CommandSourceStack): Int {
         val s = CoreNetworking.stats()
         source.sendSuccess({ Component.literal(
-            "§dNetwork §7handlers=${s.registeredHandlers()} clients=${s.connectedClients()} incompatible=${s.incompatibleClients()} accepted=${s.acceptedC2S()} rejectedPermission=${s.rejectedPermission()} rejectedRate=${s.rejectedRateLimit()} failures=${s.handlerFailures()}"
+            "§dNetwork §7handlers=${s.registeredC2SActions()} clients=${s.negotiatedClients()} incompatible=${s.incompatibleClients()} accepted=${s.acceptedC2S()} rejectedPermission=${s.rejectedPermission()} rejectedRate=${s.rejectedRateLimit()} rejectedHandshake=${s.rejectedHandshake()} rejectedSchema=${s.rejectedSchema()} failures=${s.handlerFailures()}"
         ) }, false)
         return 1
     }
