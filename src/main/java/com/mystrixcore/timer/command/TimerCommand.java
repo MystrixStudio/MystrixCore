@@ -17,6 +17,7 @@ public final class TimerCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(root("mystrix"));
+        dispatcher.register(root("mystrixcore"));
         // Legacy alias kept so old event scripts continue to work.
         dispatcher.register(root("addicional"));
     }
@@ -33,38 +34,70 @@ public final class TimerCommand {
                 // Legacy: /mystrix timer 10m means countdown 10m.
                 .then(Commands.argument("time", StringArgumentType.word())
                         .executes(context -> startCountdown(context.getSource(), StringArgumentType.getString(context, "time"))))
-                .then(Commands.literal("countdown")
-                        .then(Commands.argument("time", StringArgumentType.word())
-                                .executes(context -> startCountdown(context.getSource(), StringArgumentType.getString(context, "time")))))
-                .then(Commands.literal("stopwatch")
-                        .then(Commands.literal("start")
-                                .executes(context -> startStopwatch(context.getSource(), "0s"))
-                                .then(Commands.argument("time", StringArgumentType.word())
-                                        .executes(context -> startStopwatch(context.getSource(), StringArgumentType.getString(context, "time"))))))
+                .then(countdownNode("countdown"))
+                .then(countdownNode("cuentaatras"))
+                .then(stopwatchNode("stopwatch"))
+                .then(stopwatchNode("cronometro"))
                 .then(Commands.literal("pause").executes(context -> pauseTimer(context.getSource())))
+                .then(Commands.literal("pausa").executes(context -> pauseTimer(context.getSource())))
                 .then(Commands.literal("resume").executes(context -> resumeTimer(context.getSource())))
+                .then(Commands.literal("reanudar").executes(context -> resumeTimer(context.getSource())))
                 .then(Commands.literal("stop").executes(context -> stopTimer(context.getSource())))
+                .then(Commands.literal("detener").executes(context -> stopTimer(context.getSource())))
                 .then(Commands.literal("reset").executes(context -> resetTimer(context.getSource())))
+                .then(Commands.literal("reiniciar").executes(context -> resetTimer(context.getSource())))
                 .then(Commands.literal("status").executes(context -> timerStatus(context.getSource())))
+                .then(Commands.literal("estado").executes(context -> timerStatus(context.getSource())))
                 .then(Commands.literal("show").executes(context -> showTimer(context.getSource())))
+                .then(Commands.literal("mostrar").executes(context -> showTimer(context.getSource())))
                 .then(Commands.literal("hide").executes(context -> hideTimer(context.getSource())))
+                .then(Commands.literal("ocultar").executes(context -> hideTimer(context.getSource())))
                 .then(Commands.literal("set")
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> setTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("establecer")
                         .then(Commands.argument("time", StringArgumentType.word())
                                 .executes(context -> setTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
                 .then(Commands.literal("add")
                         .then(Commands.argument("time", StringArgumentType.word())
                                 .executes(context -> addTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("agregar")
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> addTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
                 .then(Commands.literal("remove")
                         .then(Commands.argument("time", StringArgumentType.word())
                                 .executes(context -> removeTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
-                .then(Commands.literal("help").executes(context -> help(context.getSource())));
+                .then(Commands.literal("quitar")
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> removeTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("help").executes(context -> help(context.getSource())))
+                .then(Commands.literal("ayuda").executes(context -> help(context.getSource())));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> countdownNode(String literal) {
+        return Commands.literal(literal)
+                .then(Commands.argument("time", StringArgumentType.word())
+                        .executes(context -> startCountdown(context.getSource(), StringArgumentType.getString(context, "time"))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> stopwatchNode(String literal) {
+        return Commands.literal(literal)
+                .executes(context -> startStopwatch(context.getSource(), "0s"))
+                .then(Commands.literal("start")
+                        .executes(context -> startStopwatch(context.getSource(), "0s"))
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> startStopwatch(context.getSource(), StringArgumentType.getString(context, "time")))))
+                .then(Commands.literal("iniciar")
+                        .executes(context -> startStopwatch(context.getSource(), "0s"))
+                        .then(Commands.argument("time", StringArgumentType.word())
+                                .executes(context -> startStopwatch(context.getSource(), StringArgumentType.getString(context, "time")))));
     }
 
     private static int startCountdown(CommandSourceStack source, String input) {
         Integer seconds = parse(source, input, false);
         if (seconds == null) return 0;
         if (!GlobalTimerService.startCountdown(source.getServer(), seconds)) {
-            source.sendFailure(TimerMessages.error("No se pudo iniciar el countdown."));
+            source.sendFailure(TimerMessages.error("No se pudo iniciar la cuenta regresiva."));
             return 0;
         }
         return 1;
@@ -161,11 +194,13 @@ public final class TimerCommand {
 
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("§dMystrix Timer §7(OP)"), false);
-        source.sendSuccess(() -> Component.literal("§f/mystrix timer countdown <10m|01:30|90s> §8- cuenta regresiva"), false);
-        source.sendSuccess(() -> Component.literal("§f/mystrix timer stopwatch start [tiempo] §8- cronómetro ascendente"), false);
-        source.sendSuccess(() -> Component.literal("§f/mystrix timer pause|resume|stop|reset|status"), false);
-        source.sendSuccess(() -> Component.literal("§f/mystrix timer set|add|remove <tiempo>"), false);
-        source.sendSuccess(() -> Component.literal("§f/mystrix timer show|hide §8- solo controla el HUD, no el estado"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer countdown|cuentaatras <10m|01:30|90s> §8- cuenta regresiva"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer stopwatch|cronometro [start|iniciar] [tiempo] §8- cronómetro ascendente"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer pause|pausa | resume|reanudar | stop|detener"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer reset|reiniciar | status|estado"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer set|establecer / add|agregar / remove|quitar <tiempo>"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer show|mostrar / hide|ocultar §8- solo HUD"), false);
+        source.sendSuccess(() -> Component.literal("§8También disponible bajo /mystrixcore timer ..."), false);
         return 1;
     }
 
