@@ -34,10 +34,8 @@ object CoreCommands {
         .then(Commands.literal("debug").executes { ctx -> debug(ctx.source) })
         .then(Commands.literal("modules").executes { ctx -> modules(ctx.source) })
         .then(Commands.literal("services").executes { ctx -> services(ctx.source) })
-        .then(Commands.literal("network")
-            .then(Commands.literal("status").executes { ctx -> networkStatus(ctx.source) }))
-        .then(Commands.literal("scheduler")
-            .then(Commands.literal("status").executes { ctx -> schedulerStatus(ctx.source) }))
+        .then(Commands.literal("network").then(Commands.literal("status").executes { ctx -> networkStatus(ctx.source) }))
+        .then(Commands.literal("scheduler").then(Commands.literal("status").executes { ctx -> schedulerStatus(ctx.source) }))
         .then(Commands.literal("validate")
             .executes { ctx -> runDiagnostics(ctx.source, false) }
             .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
@@ -62,21 +60,13 @@ object CoreCommands {
                         ctx.source.sendFailure(Component.literal("§cPerspectiva inválida."))
                         return@executes 0
                     }
-                    CoreServerState.setPerspective(
-                        ctx.source.playerOrException,
-                        perspective,
-                        BoolArgumentType.getBool(ctx, "locked")
-                    )
+                    CoreServerState.setPerspective(ctx.source.playerOrException, perspective, BoolArgumentType.getBool(ctx, "locked"))
                     1
                 })))
         .then(Commands.literal("vanish")
             .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
                 val player = ctx.source.playerOrException
-                CoreServerState.setVanish(
-                    ctx.source.server,
-                    player.uuid.toString(),
-                    BoolArgumentType.getBool(ctx, "value")
-                )
+                CoreServerState.setVanish(ctx.source.server, player.uuid.toString(), BoolArgumentType.getBool(ctx, "value"))
                 1
             }))
         .then(Commands.literal("hud")
@@ -85,23 +75,13 @@ object CoreCommands {
                 .then(Commands.argument("id", StringArgumentType.word())
                     .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
                     .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
-                        setHud(
-                            ctx.source,
-                            StringArgumentType.getString(ctx, "id"),
-                            true,
-                            EntityArgument.getPlayers(ctx, "targets")
-                        )
+                        setHud(ctx.source, StringArgumentType.getString(ctx, "id"), true, EntityArgument.getPlayers(ctx, "targets"))
                     })))
             .then(Commands.literal("disable")
                 .then(Commands.argument("id", StringArgumentType.word())
                     .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
                     .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
-                        setHud(
-                            ctx.source,
-                            StringArgumentType.getString(ctx, "id"),
-                            false,
-                            EntityArgument.getPlayers(ctx, "targets")
-                        )
+                        setHud(ctx.source, StringArgumentType.getString(ctx, "id"), false, EntityArgument.getPlayers(ctx, "targets"))
                     })))
             .then(Commands.literal("reset")
                 .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
@@ -119,11 +99,7 @@ object CoreCommands {
     }
 
     private fun debug(source: net.minecraft.commands.CommandSourceStack): Int {
-        status(source)
-        modules(source)
-        services(source)
-        networkStatus(source)
-        schedulerStatus(source)
+        status(source); modules(source); services(source); networkStatus(source); schedulerStatus(source)
         return 1
     }
 
@@ -131,11 +107,7 @@ object CoreCommands {
         val modules = MystrixCoreApi.modules().snapshot()
         source.sendSuccess({ Component.literal("§dMódulos MystrixCore §7(${modules.size})") }, false)
         modules.forEach { module ->
-            val color = when (module.state().name) {
-                "READY" -> "§a"
-                "DEGRADED" -> "§e"
-                else -> "§c"
-            }
+            val color = when (module.state().name) { "READY" -> "§a"; "DEGRADED" -> "§e"; else -> "§c" }
             val detail = if (module.detail().isBlank()) "" else " §8- §7${module.detail()}"
             source.sendSuccess({ Component.literal("$color${module.displayName()} §fv${module.apiVersion()} §8(core>=${module.requiredCoreApi()})$detail") }, false)
         }
@@ -151,15 +123,13 @@ object CoreCommands {
     private fun networkStatus(source: net.minecraft.commands.CommandSourceStack): Int {
         val s = CoreNetworking.stats()
         source.sendSuccess({ Component.literal(
-            "§dNetwork §7handlers=${s.registeredC2SActions()} clients=${s.negotiatedClients()} incompatible=${s.incompatibleClients()} accepted=${s.acceptedC2S()} rejectedPermission=${s.rejectedPermission()} rejectedRate=${s.rejectedRateLimit()} rejectedHandshake=${s.rejectedHandshake()} rejectedSchema=${s.rejectedSchema()} failures=${s.handlerFailures()}"
+            "§dNetwork §7handlers=${s.registeredC2SActions()} clients=${s.negotiatedClients()} incompatible=${s.incompatibleClients()} accepted=${s.acceptedC2S()} invalid=${s.rejectedInvalidAction()} oversize=${s.rejectedOversize()} handshake=${s.rejectedHandshake()} permission=${s.rejectedPermission()} rate=${s.rejectedRateLimit()} failures=${s.handlerFailures()}"
         ) }, false)
         return 1
     }
 
     private fun schedulerStatus(source: net.minecraft.commands.CommandSourceStack): Int {
-        source.sendSuccess({ Component.literal(
-            "§dScheduler §7pending=${MystrixCoreApi.schedulerPendingTasks()} maxPerTick=${MystrixCoreApi.schedulerMaxTasksPerTick()}"
-        ) }, false)
+        source.sendSuccess({ Component.literal("§dScheduler §7pending=${MystrixCoreApi.schedulerPendingTasks()} maxPerTick=${MystrixCoreApi.schedulerMaxTasksPerTick()}") }, false)
         return 1
     }
 
@@ -169,12 +139,7 @@ object CoreCommands {
         return 1
     }
 
-    private fun setHud(
-        source: net.minecraft.commands.CommandSourceStack,
-        id: String,
-        enabled: Boolean,
-        targets: Collection<net.minecraft.server.level.ServerPlayer>
-    ): Int {
+    private fun setHud(source: net.minecraft.commands.CommandSourceStack, id: String, enabled: Boolean, targets: Collection<net.minecraft.server.level.ServerPlayer>): Int {
         val normalized = if (id.contains(':')) id.lowercase() else "mystrixcore:${id.lowercase()}"
         val json = "{\"op\":\"set\",\"id\":\"$normalized\",\"enabled\":$enabled}"
         targets.forEach { CoreNetworking.send(it, "mystrixcore:hud_control", json) }
@@ -182,10 +147,7 @@ object CoreCommands {
         return targets.size
     }
 
-    private fun resetHud(
-        source: net.minecraft.commands.CommandSourceStack,
-        targets: Collection<net.minecraft.server.level.ServerPlayer>
-    ): Int {
+    private fun resetHud(source: net.minecraft.commands.CommandSourceStack, targets: Collection<net.minecraft.server.level.ServerPlayer>): Int {
         targets.forEach { CoreNetworking.send(it, "mystrixcore:hud_control", "{\"op\":\"reset\"}") }
         source.sendSuccess({ Component.literal("§aFallos automáticos de HUD reseteados para ${targets.size} jugador(es).") }, false)
         return targets.size
