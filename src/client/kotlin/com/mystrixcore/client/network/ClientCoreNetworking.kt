@@ -9,6 +9,7 @@ import com.mystrixcore.api.MystrixCoreApi
 import com.mystrixcore.client.api.ClientCoreState
 import com.mystrixcore.client.camera.CameraLockController
 import com.mystrixcore.client.cinematic.CinematicController
+import com.mystrixcore.client.hud.MystrixHud
 import com.mystrixcore.network.CoreC2SPayload
 import com.mystrixcore.network.CoreNetworking
 import com.mystrixcore.network.CoreS2CPayload
@@ -105,6 +106,16 @@ object ClientCoreNetworking {
             "mystrixcore:config" -> ClientCoreState.syncedConfigs[obj["namespace"].asString] = obj["json"].asString
             "mystrixcore:cinematic_start" -> CinematicController.start(json)
             "mystrixcore:cinematic_stop" -> CinematicController.stop()
+            "mystrixcore:hud_control" -> {
+                when (obj.get("op")?.asString ?: "") {
+                    "set" -> {
+                        val id = obj.get("id")?.asString ?: return true
+                        val enabled = obj.get("enabled")?.asBoolean ?: true
+                        MystrixHud.setEnabled(id, enabled)
+                    }
+                    "reset" -> MystrixHud.resetSessionFaults()
+                }
+            }
             else -> return false
         }
         return true
