@@ -16,11 +16,27 @@ object ClientCoreState {
     @Volatile var missionTitleUntilMs: Long = 0L
     @Volatile var lockedPerspective: CorePerspective? = null
 
+    @Volatile var lastNetworkAction: String = ""
+    @Volatile var lastNetworkPacketAtMs: Long = 0L
+    @Volatile var networkPacketCount: Long = 0L
+    @Volatile var lastNetworkError: String = ""
+
     val vanishedPlayers: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
     val pvpBiomes: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val syncedConfigs: MutableMap<String, String> = ConcurrentHashMap()
 
     @JvmStatic fun isVanished(uuid: UUID): Boolean = vanishedPlayers.contains(uuid)
+
+    fun recordNetworkAction(action: String) {
+        lastNetworkAction = action
+        lastNetworkPacketAtMs = System.currentTimeMillis()
+        networkPacketCount++
+    }
+
+    fun recordNetworkError(action: String, throwable: Throwable) {
+        val type = throwable::class.simpleName ?: "Error"
+        lastNetworkError = "$action · $type: ${throwable.message ?: "sin detalle"}"
+    }
 
     fun resetAll() {
         serverProtocol = -1
@@ -32,6 +48,10 @@ object ClientCoreState {
         missionTitle = ""
         missionTitleUntilMs = 0L
         lockedPerspective = null
+        lastNetworkAction = ""
+        lastNetworkPacketAtMs = 0L
+        networkPacketCount = 0L
+        lastNetworkError = ""
         vanishedPlayers.clear()
         pvpBiomes.clear()
         syncedConfigs.clear()
