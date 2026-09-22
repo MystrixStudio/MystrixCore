@@ -31,8 +31,7 @@ public final class TimerHudRenderer {
     private static TimerSyncPayload.DisplayState lastFormattedState = null;
     private static String cachedText = "00:00";
 
-    private TimerHudRenderer() {
-    }
+    private TimerHudRenderer() {}
 
     public static void apply(TimerSyncPayload payload) {
         stopCurrentSound();
@@ -73,13 +72,13 @@ public final class TimerHudRenderer {
         if (minecraft.options.hideGui) return;
 
         if (view.seconds != lastFormattedSeconds || view.state != lastFormattedState) {
-            cachedText = (view.state == TimerSyncPayload.DisplayState.PAUSED ? "PAUSA · " : "") + formatDuration(view.seconds);
+            cachedText = prefix(view.state) + formatDuration(view.seconds);
             lastFormattedSeconds = view.seconds;
             lastFormattedState = view.state;
         }
 
         Font font = minecraft.font;
-        int boxW = Math.max(94, font.width(cachedText) + 24);
+        int boxW = Math.max(104, font.width(cachedText) + 24);
         int boxH = 24;
         int x = (graphics.guiWidth() - boxW) / 2;
         int color = urgencyColor(view);
@@ -89,11 +88,28 @@ public final class TimerHudRenderer {
         graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, TOP_OFFSET + 8, color);
     }
 
+    private static String prefix(TimerSyncPayload.DisplayState state) {
+        return switch (state) {
+            case PAUSED -> "PAUSA · ";
+            case COUNTDOWN_STOPPED -> "STOP · ";
+            case STOPWATCH_RUNNING -> "CRONO · ";
+            case STOPWATCH_PAUSED -> "CRONO PAUSA · ";
+            case STOPWATCH_STOPPED -> "CRONO STOP · ";
+            case FINISHED -> "FINAL · ";
+            default -> "";
+        };
+    }
+
     private static int urgencyColor(View view) {
-        if (view.state == TimerSyncPayload.DisplayState.PAUSED) return MystrixUiStyle.WARNING;
-        if (view.seconds <= 10) return MystrixUiStyle.ERROR;
-        if (view.seconds <= 30) return MystrixUiStyle.WARNING;
-        return MystrixUiStyle.TEXT;
+        return switch (view.state) {
+            case PAUSED, STOPWATCH_PAUSED -> MystrixUiStyle.WARNING;
+            case COUNTDOWN_STOPPED, STOPWATCH_STOPPED -> MystrixUiStyle.MUTED;
+            case STOPWATCH_RUNNING -> MystrixUiStyle.ACCENT;
+            case FINISHED -> MystrixUiStyle.SUCCESS;
+            case RUNNING -> view.seconds <= 10 ? MystrixUiStyle.ERROR
+                    : view.seconds <= 30 ? MystrixUiStyle.WARNING : MystrixUiStyle.TEXT;
+            default -> MystrixUiStyle.TEXT;
+        };
     }
 
     private static View activeView() {
@@ -102,21 +118,23 @@ public final class TimerHudRenderer {
             if (selected == null || candidate.touched > selected.touched) selected = candidate;
         }
         if (selected != null) {
-            int seconds = selected.seconds;
-            if (selected.state == TimerSyncPayload.DisplayState.RUNNING && seconds > 0) {
-                long elapsedNanos = Math.max(0L, System.nanoTime() - selected.receivedAtNanos);
-                long elapsedSeconds = elapsedNanos / 1_000_000_000L;
-                seconds = (int) Math.max(0L, (long) seconds - elapsedSeconds);
-            }
+            int seconds = interpolate(selected.state, selected.seconds, selected.receivedAtNanos);
             return new View(selected.state, seconds);
         }
-        int seconds = globalSeconds;
-        if (globalState == TimerSyncPayload.DisplayState.RUNNING && seconds > 0 && globalReceivedAtNanos > 0L) {
-            long elapsedNanos = Math.max(0L, System.nanoTime() - globalReceivedAtNanos);
-            long elapsedSeconds = elapsedNanos / 1_000_000_000L;
-            seconds = (int) Math.max(0L, (long) seconds - elapsedSeconds);
+        return new View(globalState, interpolate(globalState, globalSeconds, globalReceivedAtNanos));
+    }
+
+    private static int interpolate(TimerSyncPayload.DisplayState state, int baseSeconds, long receivedAtNanos) {
+        if (receivedAtNanos <= 0L) return baseSeconds;
+        long elapsedNanos = Math.max(0L, System.nanoTime() - receivedAtNanos);
+        long elapsedSeconds = elapsedNanos / 1_000_000_000L;
+        if (state == TimerSyncPayload.DisplayState.RUNNING) {
+            return (int) Math.max(0L, (long) baseSeconds - elapsedSeconds);
         }
-        return new View(globalState, seconds);
+        if (state == TimerSyncPayload.DisplayState.STOPWATCH_RUNNING) {
+            return (int) Math.min(Integer.MAX_VALUE, (long) baseSeconds + elapsedSeconds);
+        }
+        return baseSeconds;
     }
 
     private static void invalidateTextCache() {
