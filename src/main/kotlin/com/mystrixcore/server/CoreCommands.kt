@@ -5,88 +5,190 @@ import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mystrixcore.api.CorePerspective
 import com.mystrixcore.api.MystrixCoreApi
+import com.mystrixcore.network.CoreNetworking
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.minecraft.commands.Commands
+import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.commands.arguments.EntityArgument
 import net.minecraft.network.chat.Component
 
+/** All MystrixCore administration is command-first and OP-only. */
 object CoreCommands {
+    private val builtinHudIds = listOf(
+        "mystrixcore:waiting",
+        "mystrixcore:mission_title",
+        "mystrixcore:pvp"
+    )
+
     fun register() {
         CommandRegistrationCallback.EVENT.register { dispatcher, _, _ ->
-            val root = Commands.literal("mystrixcore")
-                .requires { it.hasPermission(2) }
-                .then(Commands.literal("debug").executes { ctx ->
-                    val services = MystrixCoreApi.services().snapshot().keys.map { it.simpleName }.sorted()
-                    val modules = MystrixCoreApi.modules().snapshot()
-                    ctx.source.sendSuccess({ Component.literal(
-                        "§dMystrixCore §fv${MystrixCoreApi.API_VERSION} §7| protocol=${com.mystrixcore.network.CoreNetworking.PROTOCOL_VERSION} §7| modules=${modules.size} §7| services=${services.size} §7| scheduler=${MystrixCoreApi.schedulerPendingTasks()}/${MystrixCoreApi.schedulerMaxTasksPerTick()} §7| storage=${if (MystrixCoreApi.storage().isAttached) "OK" else "OFF"}"
-                    ) }, false)
-                    modules.forEach { module ->
-                        val stateColor = when (module.state().name) { "READY" -> "§a"; "DEGRADED" -> "§e"; else -> "§c" }
-                        val detail = if (module.detail().isBlank()) "" else " §8- §7${module.detail()}"
-                        ctx.source.sendSuccess({ Component.literal("$stateColor${module.displayName()} §fv${module.apiVersion()} §8(core>=${module.requiredCoreApi()})$detail") }, false)
-                    }
-                    if (services.isNotEmpty()) {
-                        ctx.source.sendSuccess({ Component.literal("§7Services: §f${services.joinToString(", ")}") }, false)
-                    }
-                    1
-                })
-                .then(Commands.literal("validate")
-                    .executes { ctx -> runDiagnostics(ctx.source, false) }
-                    .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
-                .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
-                .then(Commands.literal("waiting")
-                    .then(Commands.argument("current", IntegerArgumentType.integer(0))
-                        .then(Commands.argument("max", IntegerArgumentType.integer(0)).executes { ctx ->
-                            CoreServerState.setWaiting(
-                                ctx.source.server,
-                                IntegerArgumentType.getInteger(ctx, "current"),
-                                IntegerArgumentType.getInteger(ctx, "max")
-                            )
-                            1
-                        })))
-                .then(Commands.literal("camera")
-                    .then(Commands.argument("perspective", StringArgumentType.word())
-                        .then(Commands.argument("locked", BoolArgumentType.bool()).executes { ctx ->
-                            val perspective = CorePerspective.valueOf(
-                                StringArgumentType.getString(ctx, "perspective").uppercase()
-                            )
-                            CoreServerState.setPerspective(
-                                ctx.source.playerOrException,
-                                perspective,
-                                BoolArgumentType.getBool(ctx, "locked")
-                            )
-                            1
-                        })))
-                .then(Commands.literal("vanish")
-                    .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
-                        val player = ctx.source.playerOrException
-                        CoreServerState.setVanish(
-                            ctx.source.server,
-                            player.uuid.toString(),
-                            BoolArgumentType.getBool(ctx, "value")
-                        )
-                        1
-                    }))
-            dispatcher.register(root)
-            // Friendly alias used by the rest of the suite documentation.
-            dispatcher.register(Commands.literal("mystrix")
-                .requires { it.hasPermission(2) }
-                .then(Commands.literal("debug").executes { ctx ->
-                    val services = MystrixCoreApi.services().snapshot().keys.map { it.simpleName }.sorted()
-                    val modules = MystrixCoreApi.modules().snapshot()
-                    ctx.source.sendSuccess({ Component.literal(
-                        "§dMystrixCore §fv${MystrixCoreApi.API_VERSION} §7| protocol=${com.mystrixcore.network.CoreNetworking.PROTOCOL_VERSION} §7| modules=${modules.size} §7| services=${services.size} §7| scheduler=${MystrixCoreApi.schedulerPendingTasks()}/${MystrixCoreApi.schedulerMaxTasksPerTick()} §7| storage=${if (MystrixCoreApi.storage().isAttached) "OK" else "OFF"}"
-                    ) }, false)
-                    modules.forEach { module ->
-                        val stateColor = when (module.state().name) { "READY" -> "§a"; "DEGRADED" -> "§e"; else -> "§c" }
-                        ctx.source.sendSuccess({ Component.literal("$stateColor${module.displayName()} §fv${module.apiVersion()}") }, false)
-                    }
-                    1
-                })
-                .then(Commands.literal("validate").executes { ctx -> runDiagnostics(ctx.source, false) }
-                    .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
-                .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) }))
+            dispatcher.register(buildRoot("mystrixcore"))
+            dispatcher.register(buildRoot("mystrix"))
         }
+    }
+
+    private fun buildRoot(name: String) = Commands.literal(name)
+        .requires { it.hasPermission(2) }
+        .executes { ctx -> status(ctx.source) }
+        .then(Commands.literal("status").executes { ctx -> status(ctx.source) })
+        .then(Commands.literal("debug").executes { ctx -> debug(ctx.source) })
+        .then(Commands.literal("modules").executes { ctx -> modules(ctx.source) })
+        .then(Commands.literal("services").executes { ctx -> services(ctx.source) })
+        .then(Commands.literal("network")
+            .then(Commands.literal("status").executes { ctx -> networkStatus(ctx.source) }))
+        .then(Commands.literal("scheduler")
+            .then(Commands.literal("status").executes { ctx -> schedulerStatus(ctx.source) }))
+        .then(Commands.literal("validate")
+            .executes { ctx -> runDiagnostics(ctx.source, false) }
+            .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
+        .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
+        .then(Commands.literal("waiting")
+            .then(Commands.argument("current", IntegerArgumentType.integer(0))
+                .then(Commands.argument("max", IntegerArgumentType.integer(0)).executes { ctx ->
+                    CoreServerState.setWaiting(
+                        ctx.source.server,
+                        IntegerArgumentType.getInteger(ctx, "current"),
+                        IntegerArgumentType.getInteger(ctx, "max")
+                    )
+                    1
+                })))
+        .then(Commands.literal("camera")
+            .then(Commands.argument("perspective", StringArgumentType.word())
+                .suggests { _, builder -> SharedSuggestionProvider.suggest(listOf("first_person", "third_person_back", "third_person_front", "none"), builder) }
+                .then(Commands.argument("locked", BoolArgumentType.bool()).executes { ctx ->
+                    val perspective = try {
+                        CorePerspective.valueOf(StringArgumentType.getString(ctx, "perspective").uppercase())
+                    } catch (_: IllegalArgumentException) {
+                        ctx.source.sendFailure(Component.literal("§cPerspectiva inválida."))
+                        return@executes 0
+                    }
+                    CoreServerState.setPerspective(
+                        ctx.source.playerOrException,
+                        perspective,
+                        BoolArgumentType.getBool(ctx, "locked")
+                    )
+                    1
+                })))
+        .then(Commands.literal("vanish")
+            .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
+                val player = ctx.source.playerOrException
+                CoreServerState.setVanish(
+                    ctx.source.server,
+                    player.uuid.toString(),
+                    BoolArgumentType.getBool(ctx, "value")
+                )
+                1
+            }))
+        .then(Commands.literal("hud")
+            .then(Commands.literal("list").executes { ctx -> hudList(ctx.source) })
+            .then(Commands.literal("enable")
+                .then(Commands.argument("id", StringArgumentType.word())
+                    .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
+                    .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
+                        setHud(
+                            ctx.source,
+                            StringArgumentType.getString(ctx, "id"),
+                            true,
+                            EntityArgument.getPlayers(ctx, "targets")
+                        )
+                    })))
+            .then(Commands.literal("disable")
+                .then(Commands.argument("id", StringArgumentType.word())
+                    .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
+                    .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
+                        setHud(
+                            ctx.source,
+                            StringArgumentType.getString(ctx, "id"),
+                            false,
+                            EntityArgument.getPlayers(ctx, "targets")
+                        )
+                    })))
+            .then(Commands.literal("reset")
+                .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
+                    resetHud(ctx.source, EntityArgument.getPlayers(ctx, "targets"))
+                })))
+        .then(Commands.literal("help").executes { ctx -> help(ctx.source) })
+
+    private fun status(source: net.minecraft.commands.CommandSourceStack): Int {
+        val modules = MystrixCoreApi.modules().snapshot()
+        val stats = CoreNetworking.stats()
+        source.sendSuccess({ Component.literal(
+            "§dMystrixCore §fv${MystrixCoreApi.API_VERSION} §8| §7protocol=${CoreNetworking.PROTOCOL_VERSION} §8| §7modules=${modules.size} §8| §7clients=${stats.connectedClients()} §8| §7scheduler=${MystrixCoreApi.schedulerPendingTasks()}/${MystrixCoreApi.schedulerMaxTasksPerTick()} §8| §7storage=${if (MystrixCoreApi.storage().isAttached) "§aOK" else "§cOFF"}"
+        ) }, false)
+        return 1
+    }
+
+    private fun debug(source: net.minecraft.commands.CommandSourceStack): Int {
+        status(source)
+        modules(source)
+        services(source)
+        networkStatus(source)
+        schedulerStatus(source)
+        return 1
+    }
+
+    private fun modules(source: net.minecraft.commands.CommandSourceStack): Int {
+        val modules = MystrixCoreApi.modules().snapshot()
+        source.sendSuccess({ Component.literal("§dMódulos MystrixCore §7(${modules.size})") }, false)
+        modules.forEach { module ->
+            val color = when (module.state().name) {
+                "READY" -> "§a"
+                "DEGRADED" -> "§e"
+                else -> "§c"
+            }
+            val detail = if (module.detail().isBlank()) "" else " §8- §7${module.detail()}"
+            source.sendSuccess({ Component.literal("$color${module.displayName()} §fv${module.apiVersion()} §8(core>=${module.requiredCoreApi()})$detail") }, false)
+        }
+        return 1
+    }
+
+    private fun services(source: net.minecraft.commands.CommandSourceStack): Int {
+        val services = MystrixCoreApi.services().snapshot().keys.map { it.simpleName }.sorted()
+        source.sendSuccess({ Component.literal("§dServicios §7(${services.size}) §f${services.joinToString(", ").ifBlank { "ninguno" }}") }, false)
+        return 1
+    }
+
+    private fun networkStatus(source: net.minecraft.commands.CommandSourceStack): Int {
+        val s = CoreNetworking.stats()
+        source.sendSuccess({ Component.literal(
+            "§dNetwork §7handlers=${s.registeredHandlers()} clients=${s.connectedClients()} incompatible=${s.incompatibleClients()} accepted=${s.acceptedC2S()} rejectedPermission=${s.rejectedPermission()} rejectedRate=${s.rejectedRateLimit()} failures=${s.handlerFailures()}"
+        ) }, false)
+        return 1
+    }
+
+    private fun schedulerStatus(source: net.minecraft.commands.CommandSourceStack): Int {
+        source.sendSuccess({ Component.literal(
+            "§dScheduler §7pending=${MystrixCoreApi.schedulerPendingTasks()} maxPerTick=${MystrixCoreApi.schedulerMaxTasksPerTick()}"
+        ) }, false)
+        return 1
+    }
+
+    private fun hudList(source: net.minecraft.commands.CommandSourceStack): Int {
+        source.sendSuccess({ Component.literal("§dHUD controlables por comando: §f${builtinHudIds.joinToString(", ")}") }, false)
+        source.sendSuccess({ Component.literal("§8/mystrix hud enable|disable <id> <targets> · /mystrix hud reset <targets>") }, false)
+        return 1
+    }
+
+    private fun setHud(
+        source: net.minecraft.commands.CommandSourceStack,
+        id: String,
+        enabled: Boolean,
+        targets: Collection<net.minecraft.server.level.ServerPlayer>
+    ): Int {
+        val normalized = if (id.contains(':')) id.lowercase() else "mystrixcore:${id.lowercase()}"
+        val json = "{\"op\":\"set\",\"id\":\"$normalized\",\"enabled\":$enabled}"
+        targets.forEach { CoreNetworking.send(it, "mystrixcore:hud_control", json) }
+        source.sendSuccess({ Component.literal("§aHUD $normalized -> ${if (enabled) "ON" else "OFF"} §7para ${targets.size} jugador(es).") }, false)
+        return targets.size
+    }
+
+    private fun resetHud(
+        source: net.minecraft.commands.CommandSourceStack,
+        targets: Collection<net.minecraft.server.level.ServerPlayer>
+    ): Int {
+        targets.forEach { CoreNetworking.send(it, "mystrixcore:hud_control", "{\"op\":\"reset\"}") }
+        source.sendSuccess({ Component.literal("§aFallos automáticos de HUD reseteados para ${targets.size} jugador(es).") }, false)
+        return targets.size
     }
 
     private fun reloadConfig(source: net.minecraft.commands.CommandSourceStack): Int {
@@ -114,5 +216,15 @@ object CoreCommands {
         }
         if (findings.size > 30) source.sendSuccess({ Component.literal("§8… ${findings.size - 30} resultados adicionales") }, false)
         return if (errors == 0) 1 else 0
+    }
+
+    private fun help(source: net.minecraft.commands.CommandSourceStack): Int {
+        source.sendSuccess({ Component.literal("§dMystrixCore comandos OP") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix status|debug|modules|services|validate|reload") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · camera · vanish") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix timer help §8- countdown/cronómetro") }, false)
+        return 1
     }
 }
