@@ -1,6 +1,4 @@
 {
   "hud.mystrixcore.waiting": "Waiting for players...",
-  "hud.mystrixcore.pvp_zone": "PvP Zone",
-  "key.mystrixcore.diagnostics": "Open MystrixCore Diagnostics",
-  "category.mystrixcore": "MystrixCore"
+  "hud.mystrixcore.pvp_zone": "PvP Zone"
 }
