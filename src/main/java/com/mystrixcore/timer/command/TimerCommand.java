@@ -52,6 +52,8 @@ public final class TimerCommand {
                 .then(Commands.literal("mostrar").executes(context -> showTimer(context.getSource())))
                 .then(Commands.literal("hide").executes(context -> hideTimer(context.getSource())))
                 .then(Commands.literal("ocultar").executes(context -> hideTimer(context.getSource())))
+                .then(soundNode("sound"))
+                .then(soundNode("sonido"))
                 .then(Commands.literal("set")
                         .then(Commands.argument("time", StringArgumentType.word())
                                 .executes(context -> setTimer(context.getSource(), StringArgumentType.getString(context, "time")))))
@@ -91,6 +93,17 @@ public final class TimerCommand {
                         .executes(context -> startStopwatch(context.getSource(), "0s"))
                         .then(Commands.argument("time", StringArgumentType.word())
                                 .executes(context -> startStopwatch(context.getSource(), StringArgumentType.getString(context, "time")))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> soundNode(String literal) {
+        return Commands.literal(literal)
+                .executes(context -> soundStatus(context.getSource()))
+                .then(Commands.literal("on").executes(context -> setSound(context.getSource(), true)))
+                .then(Commands.literal("off").executes(context -> setSound(context.getSource(), false)))
+                .then(Commands.literal("si").executes(context -> setSound(context.getSource(), true)))
+                .then(Commands.literal("no").executes(context -> setSound(context.getSource(), false)))
+                .then(Commands.literal("activar").executes(context -> setSound(context.getSource(), true)))
+                .then(Commands.literal("desactivar").executes(context -> setSound(context.getSource(), false)));
     }
 
     private static int startCountdown(CommandSourceStack source, String input) {
@@ -184,6 +197,17 @@ public final class TimerCommand {
         return 1;
     }
 
+    private static int setSound(CommandSourceStack source, boolean enabled) {
+        return GlobalTimerService.setSoundEnabled(source.getServer(), enabled) ? 1 : 0;
+    }
+
+    private static int soundStatus(CommandSourceStack source) {
+        source.sendSuccess(() -> TimerMessages.info(
+                "Sonido del timer: " + (GlobalTimerService.isSoundEnabled() ? "ACTIVADO" : "DESACTIVADO") + "."
+        ), false);
+        return 1;
+    }
+
     private static int timerStatus(CommandSourceStack source) {
         Component status = GlobalTimerService.isActive()
                 ? TimerMessages.info(GlobalTimerService.statusText())
@@ -200,6 +224,7 @@ public final class TimerCommand {
         source.sendSuccess(() -> Component.literal("§f/mystrix timer reset|reiniciar | status|estado"), false);
         source.sendSuccess(() -> Component.literal("§f/mystrix timer set|establecer / add|agregar / remove|quitar <tiempo>"), false);
         source.sendSuccess(() -> Component.literal("§f/mystrix timer show|mostrar / hide|ocultar §8- solo HUD"), false);
+        source.sendSuccess(() -> Component.literal("§f/mystrix timer sound|sonido <on|off|si|no> §8- sonido opcional; por defecto OFF"), false);
         source.sendSuccess(() -> Component.literal("§8También disponible bajo /mystrixcore timer ..."), false);
         return 1;
     }
