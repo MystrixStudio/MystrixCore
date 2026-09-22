@@ -16,9 +16,12 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Renders legacy global timers and region-scoped timers without two HUDs fighting each other. */
+/**
+ * Renders the active timer as a minimal HUD: only the formatted time is shown.
+ * Global and region-scoped timers still share the same renderer so they never overlap.
+ */
 public final class TimerHudRenderer {
-    private static final int TOP_OFFSET = 6;
+    private static final int TOP_OFFSET = 8;
 
     private static TimerSyncPayload.DisplayState globalState = TimerSyncPayload.DisplayState.HIDDEN;
     private static int globalSeconds;
@@ -28,7 +31,6 @@ public final class TimerHudRenderer {
 
     private static SoundInstance currentSound;
     private static int lastFormattedSeconds = Integer.MIN_VALUE;
-    private static TimerSyncPayload.DisplayState lastFormattedState = null;
     private static String cachedText = "00:00";
 
     private TimerHudRenderer() {}
@@ -49,7 +51,12 @@ public final class TimerHudRenderer {
         if (payload.state() == TimerSyncPayload.DisplayState.HIDDEN) {
             scoped.remove(id);
         } else {
-            scoped.put(id, new ScopedView(payload.state(), Math.max(0, payload.secondsRemaining()), ++touchSequence, System.nanoTime()));
+            scoped.put(id, new ScopedView(
+                    payload.state(),
+                    Math.max(0, payload.secondsRemaining()),
+                    ++touchSequence,
+                    System.nanoTime()
+            ));
         }
         invalidateTextCache();
         playCue(payload.soundCue());
@@ -68,43 +75,27 @@ public final class TimerHudRenderer {
     public static void render(GuiGraphics graphics, DeltaTracker tickCounter) {
         View view = activeView();
         if (view.state == TimerSyncPayload.DisplayState.HIDDEN) return;
+
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.options.hideGui) return;
 
-        if (view.seconds != lastFormattedSeconds || view.state != lastFormattedState) {
-            cachedText = prefix(view.state) + formatDuration(view.seconds);
+        if (view.seconds != lastFormattedSeconds) {
+            cachedText = formatDuration(view.seconds);
             lastFormattedSeconds = view.seconds;
-            lastFormattedState = view.state;
         }
 
         Font font = minecraft.font;
-        int boxW = Math.max(104, font.width(cachedText) + 24);
-        int boxH = 24;
-        int x = (graphics.guiWidth() - boxW) / 2;
         int color = urgencyColor(view);
 
-        MystrixUiStyle.panel(graphics, x, TOP_OFFSET, boxW, boxH, 0);
-        graphics.fill(x, TOP_OFFSET, x + boxW, TOP_OFFSET + 2, color);
-        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, TOP_OFFSET + 8, color);
-    }
-
-    private static String prefix(TimerSyncPayload.DisplayState state) {
-        return switch (state) {
-            case PAUSED -> "PAUSA · ";
-            case COUNTDOWN_STOPPED -> "STOP · ";
-            case STOPWATCH_RUNNING -> "CRONO · ";
-            case STOPWATCH_PAUSED -> "CRONO PAUSA · ";
-            case STOPWATCH_STOPPED -> "CRONO STOP · ";
-            case FINISHED -> "FINAL · ";
-            default -> "";
-        };
+        // Deliberately no panel, border, title, mode label or final-state label.
+        // The player sees only the timer value (for example 01:56 or 00:07).
+        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, TOP_OFFSET, color);
     }
 
     private static int urgencyColor(View view) {
         return switch (view.state) {
             case PAUSED, STOPWATCH_PAUSED -> MystrixUiStyle.WARNING;
             case COUNTDOWN_STOPPED, STOPWATCH_STOPPED -> MystrixUiStyle.MUTED;
-            case STOPWATCH_RUNNING -> MystrixUiStyle.ACCENT;
             case FINISHED -> MystrixUiStyle.SUCCESS;
             case RUNNING -> view.seconds <= 10 ? MystrixUiStyle.ERROR
                     : view.seconds <= 30 ? MystrixUiStyle.WARNING : MystrixUiStyle.TEXT;
@@ -139,7 +130,6 @@ public final class TimerHudRenderer {
 
     private static void invalidateTextCache() {
         lastFormattedSeconds = Integer.MIN_VALUE;
-        lastFormattedState = null;
     }
 
     private static void playCue(TimerSyncPayload.SoundCue cue) {
