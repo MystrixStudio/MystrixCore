@@ -3,5 +3,10 @@
   "hud.mystrixcore.players_left": "%s player(s) remaining",
   "hud.mystrixcore.pvp_zone": "PvP Zone",
   "hud.mystrixcore.window_inactive": "Window: INACTIVE",
-  "hud.mystrixcore.window_active": "Window: ACTIVE"
+  "hud.mystrixcore.window_active": "Window: ACTIVE",
+  "hud.mystrixcore.mission_toggle_hint": "[Press O] to hide/show notice",
+  "hud.mystrixcore.mission_hidden": "Mission notice hidden",
+  "hud.mystrixcore.mission_shown": "Mission notice shown",
+  "key.mystrixcore.toggle_mission": "Toggle mission notice",
+  "key.categories.mystrixcore": "MystrixCore"
 }

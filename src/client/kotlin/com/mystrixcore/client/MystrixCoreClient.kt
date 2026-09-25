@@ -4,6 +4,7 @@ import com.mystrixcore.client.api.ClientCoreState
 import com.mystrixcore.client.cinematic.CinematicController
 import com.mystrixcore.client.hud.CoreHudElements
 import com.mystrixcore.client.hud.MystrixHud
+import com.mystrixcore.client.hud.MissionNoticeController
 import com.mystrixcore.client.hud.ClientHudLayout
 import com.mystrixcore.client.network.ClientCoreNetworking
 import com.mystrixcore.client.timer.TimerClientModule
@@ -16,6 +17,7 @@ object MystrixCoreClient : ClientModInitializer {
         ClientCoreNetworking.registerReceiver()
         MystrixHud.init()
         CoreHudElements.registerAll()
+        MissionNoticeController.initialize()
 
         // HUD callbacks are rendered below vanilla screens. Register an after-render callback
         // for every screen so Window Status remains readable above ESC/options/mod menus.

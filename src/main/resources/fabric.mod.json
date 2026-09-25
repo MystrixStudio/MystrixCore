@@ -41,5 +41,8 @@
     "fabric-language-kotlin": "*",
     "mystrixassets": ">=1.0.0",
     "owo": ">=0.12.15.4"
+  },
+  "suggests": {
+    "veil": ">=4.5.0"
   }
 }

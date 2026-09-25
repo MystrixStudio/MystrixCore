@@ -3,5 +3,10 @@
   "hud.mystrixcore.players_left": "Faltan %s jugador(es)",
   "hud.mystrixcore.pvp_zone": "Zona PvP",
   "hud.mystrixcore.window_inactive": "Ventana: INACTIVA",
-  "hud.mystrixcore.window_active": "Ventana: ACTIVA"
+  "hud.mystrixcore.window_active": "Ventana: ACTIVA",
+  "hud.mystrixcore.mission_toggle_hint": "[Presiona O] para ocultar/mostrar aviso",
+  "hud.mystrixcore.mission_hidden": "Aviso de misión oculto",
+  "hud.mystrixcore.mission_shown": "Aviso de misión visible",
+  "key.mystrixcore.toggle_mission": "Ocultar/mostrar aviso de misión",
+  "key.categories.mystrixcore": "MystrixCore"
 }

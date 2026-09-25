@@ -171,7 +171,8 @@ val generateCoreDistDescriptors by tasks.registering {
                 "fabric-api": "*",
                 "fabric-language-kotlin": "*",
                 "mystrixassets": ">=1.0.0",
-                "owo": ">=0.12.15.4"
+                "owo": ">=0.12.15.4",
+                "veil": ">=4.5.0"
               }
             }
             """.trimIndent()

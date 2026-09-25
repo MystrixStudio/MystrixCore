@@ -19,8 +19,6 @@ import org.lwjgl.glfw.GLFW
 import kotlin.math.roundToInt
 
 class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystrix HUD Layout")) {
-    private val waitingDrawW = 270
-    private val waitingDrawH = 84
     private val draft = ClientHudLayout.snapshot()
     private val previewRects = linkedMapOf<String, PreviewRect>()
 
@@ -97,7 +95,7 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
 
         drawWaitingPreview(graphics)
         drawMultiline(graphics, HudLayoutModel.TIMER, listOf("15:22"))
-        drawMultiline(graphics, HudLayoutModel.MISSION, listOf("ESCAPA DE LA NAVE"))
+        drawMissionPreview(graphics)
         drawMultiline(graphics, HudLayoutModel.PVP, listOf("Zona PvP"))
         drawMultiline(graphics, HudLayoutModel.WINDOW, listOf("Ventana: ACTIVA"))
 
@@ -113,57 +111,46 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
     }
 
     private fun drawWaitingPreview(graphics: GuiGraphics) {
-        val font = minecraft?.font ?: return
-        val id = HudLayoutModel.WAITING
-        val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
-        val half = waitingDrawW / 2
-        val centerX = (point.x * width).roundToInt().coerceIn(half, (width - half).coerceAtLeast(half))
-        val topY = (point.y * height).roundToInt().coerceIn(2, (height - waitingDrawH - 20).coerceAtLeast(2))
-        val left = centerX - half
-
-        val client = minecraft ?: return
-        val textureVisible = WaitingTextureSupport.blit(
+        // The real waiting.png is fullscreen and fixed; only this text block is movable.
+        drawMultiline(
             graphics,
-            client,
-            left,
-            topY,
-            waitingDrawW,
-            waitingDrawH
-        )
-        if (!textureVisible) {
-            graphics.drawCenteredString(
-                font,
-                Component.literal("waiting.png no cargado"),
-                centerX,
-                topY + waitingDrawH / 2 - 4,
-                0xFFFFFFFF.toInt()
+            HudLayoutModel.WAITING,
+            listOf(
+                "Esperando jugadores...",
+                "3 / 10",
+                "Faltan 7 jugador(es)",
+                "GretoNow  •  WolfyVT  •  LordConix"
             )
-        }
+        )
+    }
 
-        var y = topY + 10
-        graphics.drawCenteredString(font, Component.literal("Esperando jugadores..."), centerX, y, 0xFFFFFFFF.toInt())
-        y += 14
-        graphics.drawCenteredString(font, Component.literal("3 / 10"), centerX, y, 0xFFFFFFFF.toInt())
-        y += 14
-        graphics.drawCenteredString(font, Component.literal("Faltan 7 jugador(es)"), centerX, y, 0xFFFFFFFF.toInt())
-        graphics.drawCenteredString(font, Component.literal("GretoNow  •  WolfyVT  •  LordConix"), centerX, topY + waitingDrawH + 4, 0xFFFFFFFF.toInt())
+    private fun drawMissionPreview(graphics: GuiGraphics) {
+        val client = minecraft ?: return
+        val id = HudLayoutModel.MISSION
+        val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
+        val centerX = (point.x * width).roundToInt().coerceIn(80, (width - 80).coerceAtLeast(80))
+        val topY = (point.y * height).roundToInt().coerceIn(4, (height - 80).coerceAtLeast(4))
+
+        MissionNoticeRenderer.renderPreview(graphics, client, centerX, topY)
+
+        val halfW = (310 / 2).coerceAtMost(width / 2)
+        previewRects[id] = PreviewRect(
+            (centerX - halfW).coerceAtLeast(0),
+            topY,
+            (centerX + halfW).coerceAtMost(width),
+            (topY + 82).coerceAtMost(height)
+        )
 
         graphics.drawString(
-            font,
-            Component.literal("Waiting"),
-            left + 2,
+            client.font,
+            Component.literal("Mission"),
+            (centerX - halfW + 2).coerceAtLeast(0),
             (topY - 10).coerceAtLeast(0),
             0xFFB0B0B0.toInt(),
             true
         )
-
-        previewRects[id] = PreviewRect(
-            left,
-            topY,
-            (left + waitingDrawW).coerceAtMost(width),
-            (topY + waitingDrawH + 16).coerceAtMost(height)
-        )
     }
+
     private fun drawMultiline(graphics: GuiGraphics, id: String, lines: List<String>) {
         val font = minecraft?.font ?: return
         val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)

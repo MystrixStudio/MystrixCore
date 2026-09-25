@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
-import kotlin.math.max
 
 object CoreHudElements {
     private const val WHITE: Int = -1
@@ -40,50 +39,35 @@ object CoreHudElements {
             val playersLeft = ClientCoreState.waitingPlayersLeft.coerceAtLeast(0)
             val count = if (maxPlayers > 0) "$current / $maxPlayers" else current.toString()
 
-            val names = ClientCoreState.waitingNames.joinToString("  •  ")
-            val nameLines = if (names.isBlank()) emptyList() else wrap(font, names, WAITING_DRAW_W - 20)
-
-            val totalHeight = WAITING_DRAW_H + if (nameLines.isEmpty()) 0 else 4 + nameLines.size * 11
-            val centerX = clampedCenterX(id, graphics, WAITING_DRAW_W)
-            val topY = clampedY(id, graphics, totalHeight)
-            val left = centerX - WAITING_DRAW_W / 2
-
-            // The asset comes from MystrixAssets LivePack:
-            // assets/mystrix/textures/gui/waiting.png
-            // Passing the draw dimensions as the virtual texture size maps the complete PNG (0..1 UV),
-            // so the source PNG may use any physical resolution.
+            // waiting.png is a fixed fullscreen background. Only the text block is movable.
             WaitingTextureSupport.blit(
                 graphics,
                 client,
-                left,
-                topY,
-                WAITING_DRAW_W,
-                WAITING_DRAW_H
+                0,
+                0,
+                graphics.guiWidth(),
+                graphics.guiHeight()
             )
 
-            // Text remains pure white; the image is the only visual artwork/background.
-            var y = topY + 10
-            graphics.drawCenteredString(font, Component.translatable("hud.mystrixcore.waiting"), centerX, y, WHITE)
-            y += 14
-            graphics.drawCenteredString(font, Component.literal(count), centerX, y, WHITE)
-            y += 14
-
+            val lines = ArrayList<String>()
+            lines += Component.translatable("hud.mystrixcore.waiting").string
+            lines += count
             if (maxPlayers > 0) {
-                graphics.drawCenteredString(
-                    font,
-                    Component.translatable("hud.mystrixcore.players_left", playersLeft),
-                    centerX,
-                    y,
-                    WHITE
-                )
+                lines += Component.translatable("hud.mystrixcore.players_left", playersLeft).string
             }
 
-            if (nameLines.isNotEmpty()) {
-                var namesY = topY + WAITING_DRAW_H + 4
-                nameLines.forEach { line ->
-                    graphics.drawCenteredString(font, Component.literal(line), centerX, namesY, WHITE)
-                    namesY += 11
-                }
+            val names = ClientCoreState.waitingNames.joinToString("  •  ")
+            if (names.isNotBlank()) {
+                lines += wrap(font, names, (graphics.guiWidth() - 32).coerceAtLeast(80))
+            }
+
+            val widest = lines.maxOfOrNull { font.width(it) } ?: 1
+            val centerX = clampedCenterX(id, graphics, widest)
+            var y = clampedY(id, graphics, lines.size * 12)
+
+            lines.forEach { line ->
+                graphics.drawCenteredString(font, Component.literal(line), centerX, y, WHITE)
+                y += 12
             }
         }
     }
@@ -106,11 +90,24 @@ object CoreHudElements {
     private object MissionTitleHud : HudElement {
         override val id = HudLayoutModel.MISSION
         override val priority = 30
+
         override fun shouldRender(client: Minecraft): Boolean =
-            ClientCoreState.missionTitle.isNotBlank() &&
-                ClientCoreState.missionTitleUntilMs > System.currentTimeMillis()
+            MissionNoticeRenderer.isVisible() ||
+                (ClientCoreState.missionTitle.isNotBlank() &&
+                    ClientCoreState.missionTitleUntilMs > System.currentTimeMillis())
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
+            if (MissionNoticeRenderer.isVisible()) {
+                MissionNoticeRenderer.render(
+                    graphics,
+                    client,
+                    ClientHudLayout.pixelX(id, graphics.guiWidth()),
+                    ClientHudLayout.pixelY(id, graphics.guiHeight())
+                )
+                return
+            }
+
+            // Legacy /mystrix missiontitle compatibility
             val font = client.font
             val maxWidth = (graphics.guiWidth() - 40).coerceAtLeast(80)
             val lines = wrap(font, ClientCoreState.missionTitle, maxWidth)

@@ -100,6 +100,31 @@ object ClientCoreNetworking {
                 ClientCoreState.missionTitleStartedAtMs = now
                 ClientCoreState.missionTitleUntilMs = now + duration
             }
+            "mystrixcore:mission_notice" -> {
+                val oldTitle = ClientCoreState.missionNoticeTitle
+                val oldDescription = ClientCoreState.missionNoticeDescription
+                val oldVisible = ClientCoreState.missionNoticeVisible
+                val oldRevision = ClientCoreState.missionNoticeRevision
+
+                ClientCoreState.missionNoticeEnabled = obj.get("enabled")?.asBoolean ?: true
+                ClientCoreState.missionNoticeVisible = obj.get("visible")?.asBoolean ?: false
+                ClientCoreState.missionNoticeAnimated = obj.get("animated")?.asBoolean ?: true
+                ClientCoreState.missionNoticeTitle = obj.get("title")?.asString ?: ""
+                ClientCoreState.missionNoticeDescription = obj.get("description")?.asString ?: ""
+                ClientCoreState.missionNoticeColor = (obj.get("color")?.asInt ?: 0xFFFFFF) and 0xFFFFFF
+                ClientCoreState.missionNoticeIcon = obj.get("icon")?.asString ?: ""
+                ClientCoreState.missionNoticeRevision = obj.get("revision")?.asLong ?: oldRevision
+
+                if (
+                    (oldRevision != ClientCoreState.missionNoticeRevision && ClientCoreState.missionNoticeVisible) ||
+                    (!oldVisible && ClientCoreState.missionNoticeVisible) ||
+                    oldTitle != ClientCoreState.missionNoticeTitle ||
+                    oldDescription != ClientCoreState.missionNoticeDescription
+                ) {
+                    ClientCoreState.missionNoticeStartedAtMs = System.currentTimeMillis()
+                    ClientCoreState.missionNoticeLocalVisible = true
+                }
+            }
             "mystrixcore:window_status" -> {
                 ClientCoreState.windowStatusEnabled = obj.get("enabled")?.asBoolean ?: false
             }

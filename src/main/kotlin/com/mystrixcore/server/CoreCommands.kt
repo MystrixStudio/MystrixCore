@@ -46,6 +46,16 @@ object CoreCommands {
             .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
         .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
         .then(Commands.literal("stage")
+            .executes { ctx ->
+                val stage = CoreServerState.currentStage(ctx.source.server)
+                ctx.source.sendSuccess({ Component.literal("§dStage MystrixCore: §f${stage.name}") }, false)
+                1
+            }
+            .then(Commands.literal("get").executes { ctx ->
+                val stage = CoreServerState.currentStage(ctx.source.server)
+                ctx.source.sendSuccess({ Component.literal("§dStage MystrixCore: §f${stage.name}") }, false)
+                1
+            })
             .then(Commands.argument("value", StringArgumentType.word())
                 .suggests { _, builder -> SharedSuggestionProvider.suggest(listOf("closed", "maintenance", "waiting", "open"), builder) }
                 .executes { ctx ->
@@ -102,6 +112,49 @@ object CoreCommands {
                     )
                     1
                 })))
+        .then(Commands.literal("mission")
+            .then(Commands.literal("show")
+                .then(Commands.argument("color", StringArgumentType.word())
+                    .suggests { _, builder -> SharedSuggestionProvider.suggest(
+                        listOf("white", "green", "red", "blue", "yellow", "purple", "cyan", "orange", "pink", "#21E35F"),
+                        builder
+                    ) }
+                    .then(Commands.argument("title", StringArgumentType.string())
+                        .then(Commands.argument("description", StringArgumentType.string())
+                            .executes { ctx ->
+                                showMissionNotice(ctx.source, ctx, null)
+                            }
+                            .then(Commands.argument("icon", ResourceLocationArgument.id()).executes { ctx ->
+                                showMissionNotice(ctx.source, ctx, ResourceLocationArgument.getId(ctx, "icon"))
+                            })))))
+            .then(Commands.literal("hide").executes { ctx ->
+                CoreServerState.setMissionNoticeVisible(ctx.source.server, false)
+                ctx.source.sendSuccess({ Component.literal("§aMission HUD oculto globalmente.") }, false)
+                1
+            })
+            .then(Commands.literal("enable")
+                .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
+                    val enabled = BoolArgumentType.getBool(ctx, "value")
+                    CoreServerState.setMissionNoticeEnabled(ctx.source.server, enabled)
+                    ctx.source.sendSuccess({ Component.literal("§aMission HUD enabled=$enabled") }, false)
+                    1
+                }))
+            .then(Commands.literal("animation")
+                .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
+                    val animated = BoolArgumentType.getBool(ctx, "value")
+                    CoreServerState.setMissionNoticeAnimated(ctx.source.server, animated)
+                    ctx.source.sendSuccess({ Component.literal("§aMission HUD animation=$animated") }, false)
+                    1
+                }))
+            .then(Commands.literal("clear").executes { ctx ->
+                CoreServerState.clearMissionNotice(ctx.source.server)
+                ctx.source.sendSuccess({ Component.literal("§aMission HUD limpiado.") }, false)
+                1
+            })
+            .then(Commands.literal("status").executes { ctx ->
+                ctx.source.sendSuccess({ Component.literal("§dMission HUD §7${CoreServerState.missionStatus(ctx.source.server)}") }, false)
+                1
+            }))
         .then(Commands.literal("missiontitle")
             .then(Commands.argument("targets", EntityArgument.players())
                 .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 300))
@@ -226,6 +279,51 @@ object CoreCommands {
         return 1
     }
 
+    private fun showMissionNotice(
+        source: net.minecraft.commands.CommandSourceStack,
+        ctx: com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack>,
+        icon: ResourceLocation?
+    ): Int {
+        val rawColor = StringArgumentType.getString(ctx, "color")
+        val color = parseMissionColor(rawColor)
+        if (color == null) {
+            source.sendFailure(Component.literal("§cColor inválido. Usa nombre o #RRGGBB."))
+            return 0
+        }
+
+        val title = StringArgumentType.getString(ctx, "title").trim()
+        val description = StringArgumentType.getString(ctx, "description").trim()
+        if (title.isBlank() && description.isBlank()) {
+            source.sendFailure(Component.literal("§cTítulo y descripción no pueden estar ambos vacíos."))
+            return 0
+        }
+
+        CoreServerState.setMissionNotice(source.server, color, title, description, icon)
+        source.sendSuccess({
+            Component.literal("§aMission HUD actualizado §7color=#${"%06X".format(color)} icon=${icon ?: "none"}")
+        }, false)
+        return 1
+    }
+
+    private fun parseMissionColor(raw: String): Int? {
+        val named = when (raw.lowercase()) {
+            "white", "blanco" -> 0xFFFFFF
+            "green", "verde" -> 0x21E35F
+            "red", "rojo" -> 0xFF4A4A
+            "blue", "azul" -> 0x4A8DFF
+            "yellow", "amarillo" -> 0xFFD84A
+            "purple", "morado" -> 0xB56CFF
+            "cyan" -> 0x4AFFFF
+            "orange", "naranja" -> 0xFF9A3D
+            "pink", "rosa" -> 0xFF73D1
+            else -> null
+        }
+        if (named != null) return named
+
+        val hex = raw.removePrefix("#").removePrefix("0x").removePrefix("0X")
+        if (!hex.matches(Regex("[0-9a-fA-F]{6}"))) return null
+        return hex.toIntOrNull(16)
+    }
     private fun setCamera(
         source: net.minecraft.commands.CommandSourceStack,
         perspectiveName: String,
@@ -314,7 +412,9 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix stage <closed|maintenance|waiting|open>") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names §8(global)") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix missiontitle <targets> <seconds> <text> · pvpbiome add|remove|clear") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix mission show <color> \"titulo\" \"descripcion\" [icon]") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix mission hide|enable|animation|clear|status · missiontitle legacy") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix pvpbiome add|remove|clear") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix hud editor §8- mover/guardar HUD global con owo-lib") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
