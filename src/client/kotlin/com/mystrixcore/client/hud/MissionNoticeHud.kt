@@ -15,6 +15,15 @@ object MissionNoticeHud : HudElement {
     override val id: String = HudLayoutModel.MISSION_NOTICE
     override val priority: Int = 25
 
+    private const val PAD_X = 12
+    private const val PAD_TOP = 10
+    private const val PAD_BOTTOM = 10
+    private const val ICON_SIZE = 14
+    private const val ICON_GAP = 5
+    private const val TITLE_TO_BODY = 7
+    private const val BODY_LINE_H = 11
+    private const val HINT_GAP = 14
+
     override fun shouldRender(client: Minecraft): Boolean =
         ClientCoreState.missionNoticeEnabled &&
             !ClientCoreState.missionNoticeLocalHidden &&
@@ -24,58 +33,116 @@ object MissionNoticeHud : HudElement {
         val font = client.font
         val now = System.currentTimeMillis()
         val ageMs = (now - ClientCoreState.missionNoticeUpdatedAtMs).coerceAtLeast(0L)
-        val entry = easeOutCubic((ageMs / 480.0).coerceIn(0.0, 1.0)).toFloat()
-        val descriptionEntry = easeOutCubic(((ageMs - 110L) / 520.0).coerceIn(0.0, 1.0)).toFloat()
+        val entry = easeOutCubic((ageMs / 420.0).coerceIn(0.0, 1.0)).toFloat()
+        val descriptionEntry = easeOutCubic(((ageMs - 90L) / 480.0).coerceIn(0.0, 1.0)).toFloat()
 
         val baseColor = ClientCoreState.missionNoticeColorRgb and 0xFFFFFF
+        val titleColorRgb = shade(baseColor, 0.72f)
         val title = ClientCoreState.missionNoticeTitle
         val description = ClientCoreState.missionNoticeDescription
 
-        val maxTextWidth = (graphics.guiWidth() * 0.34).roundToInt().coerceIn(120, 300)
+        val maxTextWidth = (graphics.guiWidth() * 0.34).roundToInt().coerceIn(140, 320)
         val descriptionLines = wrap(font, description, maxTextWidth)
         val icon = resolveIcon(client)
 
-        val titleWidth = font.width(title)
-        val iconSpace = if (icon != null) 22 else 0
+        val marker = if (icon == null) "◉ " else ""
+        val titleText = marker + title
+        val iconSpace = if (icon != null) ICON_SIZE + ICON_GAP else 0
+        val titleWidth = iconSpace + font.width(titleText)
         val descriptionWidth = descriptionLines.maxOfOrNull { font.width(it) } ?: 0
-        val hint = Component.translatable("hud.mystrixcore.mission_notice_hide_hint")
-        val blockWidth = max(max(titleWidth + iconSpace, descriptionWidth), font.width(hint)).coerceAtLeast(80)
+
+        // Deliberately fixed Spanish wording to match the event UI design.
+        val hintText = "[Presiona O] para ocultar aviso"
+        val hintWidth = font.width(hintText)
+
+        val contentWidth = max(max(titleWidth, descriptionWidth), hintWidth).coerceAtLeast(110)
+        val panelWidth = (contentWidth + PAD_X * 2)
+            .coerceAtMost(graphics.guiWidth() - 8)
+            .coerceAtLeast(140)
+
+        val bodyHeight = max(1, descriptionLines.size) * BODY_LINE_H
+        val panelHeight = PAD_TOP + 9 + TITLE_TO_BODY + bodyHeight + HINT_GAP + 9 + PAD_BOTTOM
 
         val anchorX = ClientHudLayout.pixelX(id, graphics.guiWidth())
         val anchorY = ClientHudLayout.pixelY(id, graphics.guiHeight())
-        val slide = ((1f - entry) * -34f).roundToInt()
+        val slide = ((1f - entry) * -28f).roundToInt()
 
-        var left = anchorX - blockWidth / 2 + slide
-        val top = anchorY.coerceIn(4, (graphics.guiHeight() - 40).coerceAtLeast(4))
-        left = left.coerceIn(4, (graphics.guiWidth() - blockWidth - 4).coerceAtLeast(4))
+        var left = anchorX - panelWidth / 2 + slide
+        var top = anchorY
+        left = left.coerceIn(4, (graphics.guiWidth() - panelWidth - 4).coerceAtLeast(4))
+        top = top.coerceIn(4, (graphics.guiHeight() - panelHeight - 4).coerceAtLeast(4))
+
+        val panelAlpha = (150f * entry).roundToInt().coerceIn(0, 150)
+        graphics.fill(left, top, left + panelWidth, top + panelHeight, argb(panelAlpha, 0x000000))
+
+        val contentLeft = left + PAD_X
+        val titleY = top + PAD_TOP
+
+        // Veil is now used as a subtle title aura, not as a bright underline.
+        val titleAuraWidth = (titleWidth * entry).roundToInt().coerceAtLeast(1)
+        MissionVeilEffect.renderGlow(
+            graphics,
+            contentLeft,
+            titleY - 1,
+            titleAuraWidth,
+            titleColorRgb,
+            0.18f * entry
+        )
+
+        var titleX = contentLeft
+        if (icon != null) {
+            graphics.blit(
+                icon,
+                titleX,
+                titleY - 3,
+                0f,
+                0f,
+                ICON_SIZE,
+                ICON_SIZE,
+                ICON_SIZE,
+                ICON_SIZE
+            )
+            titleX += ICON_SIZE + ICON_GAP
+        }
 
         val titleAlpha = (255f * entry).roundToInt().coerceIn(0, 255)
         val descAlpha = (255f * descriptionEntry).roundToInt().coerceIn(0, 255)
-        val titleColor = argb(titleAlpha, baseColor)
-        val descriptionColor = argb(descAlpha, baseColor)
 
-        val glowWidth = (blockWidth * entry).roundToInt().coerceAtLeast(1)
-        if (!MissionVeilEffect.renderGlow(graphics, left, top + 11, glowWidth, baseColor, 0.70f * entry)) {
-            graphics.fill(left, top + 11, left + glowWidth, top + 12, argb((120f * entry).roundToInt(), baseColor))
+        graphics.drawString(
+            font,
+            Component.literal(titleText),
+            titleX,
+            titleY,
+            argb(titleAlpha, titleColorRgb),
+            true
+        )
+
+        var y = titleY + 9 + TITLE_TO_BODY
+        if (descriptionLines.isEmpty()) {
+            y += BODY_LINE_H
+        } else {
+            descriptionLines.forEach { line ->
+                graphics.drawString(
+                    font,
+                    Component.literal(line),
+                    contentLeft,
+                    y,
+                    argb(descAlpha, baseColor),
+                    true
+                )
+                y += BODY_LINE_H
+            }
         }
 
-        var titleX = left
-        if (icon != null) {
-            val iconY = top - 4
-            graphics.blit(icon, left, iconY, 0f, 0f, 18, 18, 18, 18)
-            titleX += 22
-        }
-
-        graphics.drawString(font, Component.literal(title), titleX, top, titleColor, true)
-
-        var y = top + 17
-        descriptionLines.forEach { line ->
-            graphics.drawString(font, Component.literal(line), left, y, descriptionColor, true)
-            y += 11
-        }
-
-        if (descriptionLines.isNotEmpty()) y += 7
-        graphics.drawString(font, hint, left, y, argb((185f * descriptionEntry).roundToInt(), 0xD8D8D8), true)
+        y += HINT_GAP
+        graphics.drawString(
+            font,
+            Component.literal(hintText),
+            contentLeft,
+            y,
+            argb((205f * descriptionEntry).roundToInt(), 0xD2D2D2),
+            true
+        )
     }
 
     private fun resolveIcon(client: Minecraft): ResourceLocation? {
@@ -106,6 +173,14 @@ object MissionNoticeHud : HudElement {
             if (line.isNotEmpty()) output += line
         }
         return output.take(8)
+    }
+
+    private fun shade(rgb: Int, factor: Float): Int {
+        val f = factor.coerceIn(0f, 1f)
+        val r = (((rgb shr 16) and 0xFF) * f).roundToInt().coerceIn(0, 255)
+        val g = (((rgb shr 8) and 0xFF) * f).roundToInt().coerceIn(0, 255)
+        val b = ((rgb and 0xFF) * f).roundToInt().coerceIn(0, 255)
+        return (r shl 16) or (g shl 8) or b
     }
 
     private fun argb(alpha: Int, rgb: Int): Int =

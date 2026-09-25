@@ -4,7 +4,7 @@
   "hud.mystrixcore.pvp_zone": "PvP Zone",
   "hud.mystrixcore.window_inactive": "Window: INACTIVE",
   "hud.mystrixcore.window_active": "Window: ACTIVE",
-  "hud.mystrixcore.mission_notice_hide_hint": "[O] to hide notice",
+  "hud.mystrixcore.mission_notice_hide_hint": "[Presiona O] para ocultar aviso",
   "key.mystrixcore.mission_notice_toggle": "Show/hide mission notice",
   "key.categories.mystrixcore": "MystrixCore"
 }

@@ -63,7 +63,7 @@ object MissionVeilEffect {
             val left = x.toFloat()
             val right = (x + width).toFloat()
             val top = y.toFloat()
-            val bottom = (y + 5).toFloat()
+            val bottom = (y + 11).toFloat()
 
             buffer.addVertex(matrix, left, bottom, 0f).setColor(r, g, b, 0f)
             buffer.addVertex(matrix, right, bottom, 0f).setColor(r, g, b, 0f)

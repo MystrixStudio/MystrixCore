@@ -146,25 +146,58 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         val font = minecraft?.font ?: return
         val id = HudLayoutModel.MISSION_NOTICE
         val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
-        val centerX = (point.x * width).roundToInt().coerceIn(80, (width - 80).coerceAtLeast(80))
-        val topY = (point.y * height).roundToInt().coerceIn(12, (height - 48).coerceAtLeast(12))
+        val centerX = (point.x * width).roundToInt().coerceIn(95, (width - 95).coerceAtLeast(95))
+        val topY = (point.y * height).roundToInt().coerceIn(12, (height - 82).coerceAtLeast(12))
 
-        val title = "● Notificación"
-        val description = "¡Sigan a Eón y diríjanse al Punto de Reunión!"
-        val hint = "[O] para ocultar aviso"
-        val color = 0xFF00FF66.toInt()
-        val blockWidth = maxOf(font.width(title), font.width(description), font.width(hint))
-        val left = (centerX - blockWidth / 2).coerceAtLeast(0)
+        val title = "◉ Notificación:"
+        val description = listOf(
+            "¡Sigan a Eón y diríjanse al Punto de",
+            "Reunión!"
+        )
+        val hint = "[Presiona O] para ocultar aviso"
+        val baseColor = 0xFF00E65A.toInt()
+        val titleColor = 0xFF00A83F.toInt()
 
-        graphics.drawString(font, Component.literal(title), left, topY, color, true)
-        graphics.drawString(font, Component.literal(description), left, topY + 13, color, true)
-        graphics.drawString(font, Component.literal(hint), left, topY + 31, 0xFFB8B8B8.toInt(), true)
+        val contentWidth = maxOf(
+            font.width(title),
+            description.maxOf { font.width(it) },
+            font.width(hint)
+        )
+        val panelWidth = contentWidth + 24
+        val panelHeight = 73
+        val left = (centerX - panelWidth / 2).coerceIn(4, (width - panelWidth - 4).coerceAtLeast(4))
+
+        graphics.fill(
+            left,
+            topY,
+            (left + panelWidth).coerceAtMost(width),
+            (topY + panelHeight).coerceAtMost(height),
+            0x96000000.toInt()
+        )
+
+        val textX = left + 12
+        graphics.drawString(font, Component.literal(title), textX, topY + 10, titleColor, true)
+
+        var y = topY + 27
+        description.forEach { line ->
+            graphics.drawString(font, Component.literal(line), textX, y, baseColor, true)
+            y += 11
+        }
+
+        graphics.drawString(
+            font,
+            Component.literal(hint),
+            textX,
+            topY + 58,
+            0xFFD2D2D2.toInt(),
+            true
+        )
 
         previewRects[id] = PreviewRect(
-            left - 4,
-            topY - 3,
-            (left + blockWidth + 4).coerceAtMost(width),
-            (topY + 43).coerceAtMost(height)
+            left,
+            topY,
+            (left + panelWidth).coerceAtMost(width),
+            (topY + panelHeight).coerceAtMost(height)
         )
     }
 
