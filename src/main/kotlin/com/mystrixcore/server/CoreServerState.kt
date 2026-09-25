@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mystrixcore.api.CorePerspective
 import com.mystrixcore.api.CoreStage
+import com.mystrixcore.hud.HudLayoutModel
 import com.mystrixcore.network.CoreNetworking
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
@@ -25,6 +26,7 @@ object CoreServerState {
         var windowStatusEnabled: Boolean = false,
         val vanished: MutableSet<String> = linkedSetOf(),
         val pvpBiomes: MutableSet<String> = linkedSetOf(),
+        val hudEnabled: MutableMap<String, Boolean> = HudLayoutModel.IDS.associateWith { true }.toMutableMap(),
         val configs: MutableMap<String, String> = linkedMapOf()
     )
 
@@ -45,6 +47,7 @@ object CoreServerState {
         sendWindowStatus(player, s)
         sendVanishSnapshot(player, s)
         sendPvpBiomes(player, s)
+        sendHudState(player, s)
         s.configs.forEach { (namespace, json) ->
             CoreNetworking.send(player, "config", JsonObject().apply {
                 addProperty("namespace", namespace)
@@ -196,6 +199,28 @@ object CoreServerState {
     }
 
     @JvmStatic
+    fun setHudEnabled(server: MinecraftServer, id: String, enabled: Boolean): Boolean {
+        val normalized = if (id.contains(':')) id.lowercase() else "mystrixcore:${id.lowercase()}"
+        if (normalized !in HudLayoutModel.IDS) return false
+
+        val s = state(server)
+        s.hudEnabled[normalized] = enabled
+        val payload = JsonObject().apply {
+            addProperty("op", "set")
+            addProperty("id", normalized)
+            addProperty("enabled", enabled)
+        }
+        broadcast(server, "hud_control", payload)
+        return true
+    }
+
+    @JvmStatic
+    fun resetHudEnabled(server: MinecraftServer) {
+        val s = state(server)
+        HudLayoutModel.IDS.forEach { s.hudEnabled[it] = true }
+        server.playerList.players.forEach { sendHudState(it, s) }
+    }
+    @JvmStatic
     fun syncConfig(server: MinecraftServer, namespace: String, json: String) {
         require(namespace.matches(Regex("[a-z0-9_.-]{1,64}"))) { "Invalid config namespace" }
         require(json.length <= 200_000) { "Config payload too large" }
@@ -207,6 +232,15 @@ object CoreServerState {
         })
     }
 
+    private fun sendHudState(player: ServerPlayer, s: State) {
+        HudLayoutModel.IDS.forEach { id ->
+            CoreNetworking.send(player, "hud_control", JsonObject().apply {
+                addProperty("op", "set")
+                addProperty("id", id)
+                addProperty("enabled", s.hudEnabled[id] ?: true)
+            }.toString())
+        }
+    }
     private fun syncWaiting(server: MinecraftServer, s: State) {
         server.playerList.players.forEach { sendWaiting(it, s) }
     }

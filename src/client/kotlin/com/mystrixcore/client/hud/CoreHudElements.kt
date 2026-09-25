@@ -9,10 +9,14 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import kotlin.math.max
 
 object CoreHudElements {
     private const val WHITE: Int = -1
+    private val WAITING_TEXTURE = ResourceLocation.fromNamespaceAndPath("mystrix", "textures/gui/waiting.png")
+    private const val WAITING_DRAW_W = 270
+    private const val WAITING_DRAW_H = 84
 
     fun registerAll() {
         MystrixHud.register(WaitingHud)
@@ -24,8 +28,7 @@ object CoreHudElements {
 
     private fun waitingIsVisible(): Boolean =
         ClientCoreState.stage == CoreStage.WAITING &&
-            ClientCoreState.waitingVisible &&
-            ClientCoreState.waitingGroupPlayer
+            ClientCoreState.waitingVisible
 
     private object WaitingHud : HudElement {
         override val id = HudLayoutModel.WAITING
@@ -39,24 +42,53 @@ object CoreHudElements {
             val playersLeft = ClientCoreState.waitingPlayersLeft.coerceAtLeast(0)
             val count = if (maxPlayers > 0) "$current / $maxPlayers" else current.toString()
 
-            val lines = ArrayList<String>()
-            lines += Component.translatable("hud.mystrixcore.waiting").string
-            lines += count
-            if (maxPlayers > 0) lines += Component.translatable("hud.mystrixcore.players_left", playersLeft).string
-
             val names = ClientCoreState.waitingNames.joinToString("  •  ")
-            if (names.isNotBlank()) {
-                lines += wrap(font, names, (graphics.guiWidth() - 24).coerceAtLeast(80))
+            val nameLines = if (names.isBlank()) emptyList() else wrap(font, names, WAITING_DRAW_W - 20)
+
+            val totalHeight = WAITING_DRAW_H + if (nameLines.isEmpty()) 0 else 4 + nameLines.size * 11
+            val centerX = clampedCenterX(id, graphics, WAITING_DRAW_W)
+            val topY = clampedY(id, graphics, totalHeight)
+            val left = centerX - WAITING_DRAW_W / 2
+
+            // The asset comes from MystrixAssets LivePack:
+            // assets/mystrix/textures/gui/waiting.png
+            // Passing the draw dimensions as the virtual texture size maps the complete PNG (0..1 UV),
+            // so the source PNG may use any physical resolution.
+            graphics.blit(
+                WAITING_TEXTURE,
+                left,
+                topY,
+                0f,
+                0f,
+                WAITING_DRAW_W,
+                WAITING_DRAW_H,
+                WAITING_DRAW_W,
+                WAITING_DRAW_H
+            )
+
+            // Text remains pure white; the image is the only visual artwork/background.
+            var y = topY + 10
+            graphics.drawCenteredString(font, Component.translatable("hud.mystrixcore.waiting"), centerX, y, WHITE)
+            y += 14
+            graphics.drawCenteredString(font, Component.literal(count), centerX, y, WHITE)
+            y += 14
+
+            if (maxPlayers > 0) {
+                graphics.drawCenteredString(
+                    font,
+                    Component.translatable("hud.mystrixcore.players_left", playersLeft),
+                    centerX,
+                    y,
+                    WHITE
+                )
             }
 
-            val widest = lines.maxOfOrNull { font.width(it) } ?: 1
-            val blockHeight = max(10, lines.size * 12)
-            val centerX = clampedCenterX(id, graphics, widest)
-            var y = clampedY(id, graphics, blockHeight)
-
-            lines.forEach { line ->
-                graphics.drawCenteredString(font, Component.literal(line), centerX, y, WHITE)
-                y += 12
+            if (nameLines.isNotEmpty()) {
+                var namesY = topY + WAITING_DRAW_H + 4
+                nameLines.forEach { line ->
+                    graphics.drawCenteredString(font, Component.literal(line), centerX, namesY, WHITE)
+                    namesY += 11
+                }
             }
         }
     }

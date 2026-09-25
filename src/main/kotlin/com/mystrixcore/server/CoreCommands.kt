@@ -93,20 +93,6 @@ object CoreCommands {
                     CoreServerState.setWaitingNames(ctx.source.server, players.map { it.scoreboardName })
                     1
                 }))
-            .then(Commands.literal("group")
-                .then(Commands.argument("targets", EntityArgument.players())
-                    .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
-                        val players = EntityArgument.getPlayers(ctx, "targets")
-                        val value = BoolArgumentType.getBool(ctx, "value")
-                        CoreServerState.setWaitingGroupPlayer(ctx.source.server, players, value)
-                        ctx.source.sendSuccess({ Component.literal("§aWaiting groupPlayer=$value para ${players.size} jugador(es).") }, false)
-                        players.size
-                    })))
-            .then(Commands.literal("groupreset").executes { ctx ->
-                CoreServerState.clearWaitingGroupOverrides(ctx.source.server)
-                ctx.source.sendSuccess({ Component.literal("§aWaiting groupPlayer volvió a true por defecto para todos.") }, false)
-                1
-            })
             .then(Commands.argument("current", IntegerArgumentType.integer(0))
                 .then(Commands.argument("max", IntegerArgumentType.integer(0)).executes { ctx ->
                     CoreServerState.setWaiting(
@@ -182,19 +168,18 @@ object CoreCommands {
             .then(Commands.literal("enable")
                 .then(Commands.argument("id", ResourceLocationArgument.id())
                     .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
-                    .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
-                        setHud(ctx.source, ResourceLocationArgument.getId(ctx, "id").toString(), true, EntityArgument.getPlayers(ctx, "targets"))
-                    })))
+                    .executes { ctx ->
+                        setHudGlobal(ctx.source, ResourceLocationArgument.getId(ctx, "id").toString(), true)
+                    }))
             .then(Commands.literal("disable")
                 .then(Commands.argument("id", ResourceLocationArgument.id())
                     .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
-                    .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
-                        setHud(ctx.source, ResourceLocationArgument.getId(ctx, "id").toString(), false, EntityArgument.getPlayers(ctx, "targets"))
-                    })))
-            .then(Commands.literal("reset")
-                .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
-                    resetHud(ctx.source, EntityArgument.getPlayers(ctx, "targets"))
-                })))
+                    .executes { ctx ->
+                        setHudGlobal(ctx.source, ResourceLocationArgument.getId(ctx, "id").toString(), false)
+                    }))
+            .then(Commands.literal("reset").executes { ctx ->
+                resetHudGlobal(ctx.source)
+            }))
         .then(Commands.literal("help").executes { ctx -> help(ctx.source) })
 
     private fun status(source: net.minecraft.commands.CommandSourceStack): Int {
@@ -273,22 +258,27 @@ object CoreCommands {
     }
     private fun hudList(source: net.minecraft.commands.CommandSourceStack): Int {
         source.sendSuccess({ Component.literal("§dHUD controlables por comando: §f${builtinHudIds.joinToString(", ")}") }, false)
-        source.sendSuccess({ Component.literal("§8/mystrix hud enable|disable <id> <targets> · /mystrix hud reset <targets>") }, false)
+        source.sendSuccess({ Component.literal("§8/mystrix hud enable|disable <id> · /mystrix hud reset §7(global)") }, false)
         return 1
     }
 
-    private fun setHud(source: net.minecraft.commands.CommandSourceStack, id: String, enabled: Boolean, targets: Collection<net.minecraft.server.level.ServerPlayer>): Int {
+    private fun setHudGlobal(source: net.minecraft.commands.CommandSourceStack, id: String, enabled: Boolean): Int {
         val normalized = if (id.contains(':')) id.lowercase() else "mystrixcore:${id.lowercase()}"
-        val json = "{\"op\":\"set\",\"id\":\"$normalized\",\"enabled\":$enabled}"
-        targets.forEach { CoreNetworking.send(it, "mystrixcore:hud_control", json) }
-        source.sendSuccess({ Component.literal("§aHUD $normalized -> ${if (enabled) "ON" else "OFF"} §7para ${targets.size} jugador(es).") }, false)
-        return targets.size
+        if (!CoreServerState.setHudEnabled(source.server, normalized, enabled)) {
+            source.sendFailure(Component.literal("§cHUD desconocido: $normalized"))
+            return 0
+        }
+        val players = source.server.playerList.playerCount
+        source.sendSuccess({
+            Component.literal("§aHUD $normalized -> ${if (enabled) "ON" else "OFF"} §7global para $players cliente(s).")
+        }, false)
+        return 1
     }
 
-    private fun resetHud(source: net.minecraft.commands.CommandSourceStack, targets: Collection<net.minecraft.server.level.ServerPlayer>): Int {
-        targets.forEach { CoreNetworking.send(it, "mystrixcore:hud_control", "{\"op\":\"reset\"}") }
-        source.sendSuccess({ Component.literal("§aFallos automáticos de HUD reseteados para ${targets.size} jugador(es).") }, false)
-        return targets.size
+    private fun resetHudGlobal(source: net.minecraft.commands.CommandSourceStack): Int {
+        CoreServerState.resetHudEnabled(source.server)
+        source.sendSuccess({ Component.literal("§aTodos los HUD de MystrixCore -> ON global.") }, false)
+        return 1
     }
 
     private fun reloadConfig(source: net.minecraft.commands.CommandSourceStack): Int {
@@ -323,7 +313,7 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§f/mystrix status|debug|modules|services|validate|reload") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix stage <closed|maintenance|waiting|open>") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names · group") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names §8(global)") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix missiontitle <targets> <seconds> <text> · pvpbiome add|remove|clear") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix hud editor §8- mover/guardar HUD global con owo-lib") }, false)

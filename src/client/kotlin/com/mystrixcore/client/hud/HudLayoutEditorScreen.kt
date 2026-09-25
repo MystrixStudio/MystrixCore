@@ -15,10 +15,14 @@ import io.wispforest.owo.ui.core.Sizing
 import io.wispforest.owo.ui.core.Surface
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import org.lwjgl.glfw.GLFW
 import kotlin.math.roundToInt
 
 class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystrix HUD Layout")) {
+    private val waitingTexture = ResourceLocation.fromNamespaceAndPath("mystrix", "textures/gui/waiting.png")
+    private val waitingDrawW = 270
+    private val waitingDrawH = 84
     private val draft = ClientHudLayout.snapshot()
     private val previewRects = linkedMapOf<String, PreviewRect>()
 
@@ -88,11 +92,7 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
     private fun drawPreview(graphics: GuiGraphics) {
         previewRects.clear()
 
-        drawMultiline(
-            graphics,
-            HudLayoutModel.WAITING,
-            listOf("Esperando jugadores...", "3 / 10", "Faltan 7 jugador(es)", "GretoNow  •  WolfyVT  •  LordConix")
-        )
+        drawWaitingPreview(graphics)
         drawMultiline(graphics, HudLayoutModel.TIMER, listOf("15:22"))
         drawMultiline(graphics, HudLayoutModel.MISSION, listOf("ESCAPA DE LA NAVE"))
         drawMultiline(graphics, HudLayoutModel.PVP, listOf("Zona PvP"))
@@ -109,6 +109,51 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         }
     }
 
+    private fun drawWaitingPreview(graphics: GuiGraphics) {
+        val font = minecraft?.font ?: return
+        val id = HudLayoutModel.WAITING
+        val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
+        val half = waitingDrawW / 2
+        val centerX = (point.x * width).roundToInt().coerceIn(half, (width - half).coerceAtLeast(half))
+        val topY = (point.y * height).roundToInt().coerceIn(2, (height - waitingDrawH - 20).coerceAtLeast(2))
+        val left = centerX - half
+
+        graphics.blit(
+            waitingTexture,
+            left,
+            topY,
+            0f,
+            0f,
+            waitingDrawW,
+            waitingDrawH,
+            waitingDrawW,
+            waitingDrawH
+        )
+
+        var y = topY + 10
+        graphics.drawCenteredString(font, Component.literal("Esperando jugadores..."), centerX, y, 0xFFFFFFFF.toInt())
+        y += 14
+        graphics.drawCenteredString(font, Component.literal("3 / 10"), centerX, y, 0xFFFFFFFF.toInt())
+        y += 14
+        graphics.drawCenteredString(font, Component.literal("Faltan 7 jugador(es)"), centerX, y, 0xFFFFFFFF.toInt())
+        graphics.drawCenteredString(font, Component.literal("GretoNow  •  WolfyVT  •  LordConix"), centerX, topY + waitingDrawH + 4, 0xFFFFFFFF.toInt())
+
+        graphics.drawString(
+            font,
+            Component.literal("Waiting"),
+            left + 2,
+            (topY - 10).coerceAtLeast(0),
+            0xFFB0B0B0.toInt(),
+            true
+        )
+
+        previewRects[id] = PreviewRect(
+            left,
+            topY,
+            (left + waitingDrawW).coerceAtMost(width),
+            (topY + waitingDrawH + 16).coerceAtMost(height)
+        )
+    }
     private fun drawMultiline(graphics: GuiGraphics, id: String, lines: List<String>) {
         val font = minecraft?.font ?: return
         val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
@@ -221,7 +266,7 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         val point = draft[id] ?: return
         selectedLabel?.text(
             Component.literal(
-                "Seleccionado: \${shortName(id)}\\nX \${(point.x * 100).roundToInt()}% · Y \${(point.y * 100).roundToInt()}%"
+                "Seleccionado: ${shortName(id)}\nX ${(point.x * 100).roundToInt()}% · Y ${(point.y * 100).roundToInt()}%"
             )
         )
     }
