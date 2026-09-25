@@ -45,10 +45,10 @@ object MissionNoticeHud : HudElement {
         val descriptionLines = wrap(font, description, maxTextWidth)
         val icon = resolveIcon(client)
 
-        val marker = if (icon == null) "◉ " else ""
-        val titleText = marker + title
+        val titleText = title
         val iconSpace = if (icon != null) ICON_SIZE + ICON_GAP else 0
-        val titleWidth = iconSpace + font.width(titleText)
+        // +1 px accounts for the fake-bold second pass
+        val titleWidth = iconSpace + font.width(titleText) + 1
         val descriptionWidth = descriptionLines.maxOfOrNull { font.width(it) } ?: 0
 
         // Deliberately fixed Spanish wording to match the event UI design.
@@ -108,13 +108,25 @@ object MissionNoticeHud : HudElement {
         val titleAlpha = (255f * entry).roundToInt().coerceIn(0, 255)
         val descAlpha = (255f * descriptionEntry).roundToInt().coerceIn(0, 255)
 
+        val boldTitle = Component.literal(titleText)
+        val boldColor = argb(titleAlpha, titleColorRgb)
+
+        // Vanilla font, fake-bold: second pass shifted 1 px to the right.
         graphics.drawString(
             font,
-            Component.literal(titleText),
+            boldTitle,
             titleX,
             titleY,
-            argb(titleAlpha, titleColorRgb),
+            boldColor,
             true
+        )
+        graphics.drawString(
+            font,
+            boldTitle,
+            titleX + 1,
+            titleY,
+            boldColor,
+            false
         )
 
         var y = titleY + 9 + TITLE_TO_BODY
@@ -147,7 +159,12 @@ object MissionNoticeHud : HudElement {
 
     private fun resolveIcon(client: Minecraft): ResourceLocation? {
         val raw = ClientCoreState.missionNoticeIcon
-        if (raw.isBlank()) return null
+        if (
+            raw.isBlank() ||
+            raw.equals("none", ignoreCase = true) ||
+            raw.equals("minecraft:none", ignoreCase = true) ||
+            raw.equals("mystrixcore:none", ignoreCase = true)
+        ) return null
         val id = ResourceLocation.tryParse(raw) ?: return null
         return if (client.resourceManager.getResource(id).isPresent) id else null
     }

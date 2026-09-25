@@ -149,7 +149,7 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         val centerX = (point.x * width).roundToInt().coerceIn(95, (width - 95).coerceAtLeast(95))
         val topY = (point.y * height).roundToInt().coerceIn(12, (height - 82).coerceAtLeast(12))
 
-        val title = "◉ Notificación:"
+        val title = "Notificación:"
         val description = listOf(
             "¡Sigan a Eón y diríjanse al Punto de",
             "Reunión!"
@@ -176,7 +176,9 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         )
 
         val textX = left + 12
-        graphics.drawString(font, Component.literal(title), textX, topY + 10, titleColor, true)
+        val titleComponent = Component.literal(title)
+        graphics.drawString(font, titleComponent, textX, topY + 10, titleColor, true)
+        graphics.drawString(font, titleComponent, textX + 1, topY + 10, titleColor, false)
 
         var y = topY + 27
         description.forEach { line ->

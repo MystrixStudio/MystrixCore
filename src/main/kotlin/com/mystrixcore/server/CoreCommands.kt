@@ -118,7 +118,8 @@ object CoreCommands {
         .then(Commands.literal("mission")
             .then(Commands.literal("show")
                 .then(Commands.argument("color", StringArgumentType.string())
-                    .then(Commands.argument("icon", ResourceLocationArgument.id())
+                    .then(Commands.argument("icon", StringArgumentType.word())
+                        .suggests { _, builder -> SharedSuggestionProvider.suggest(listOf("none", "mystrix:textures/gui/icons/reunion.png"), builder) }
                         .then(Commands.argument("title", StringArgumentType.string())
                             .then(Commands.argument("description", StringArgumentType.greedyString()).executes { ctx ->
                                 val colorRaw = StringArgumentType.getString(ctx, "color")
@@ -127,7 +128,18 @@ object CoreCommands {
                                     ctx.source.sendFailure(Component.literal("§cColor inválido. Usa RRGGBB o white|green|red|blue|yellow|purple|cyan|orange."))
                                     return@executes 0
                                 }
-                                val icon = ResourceLocationArgument.getId(ctx, "icon")
+
+                                val iconRaw = StringArgumentType.getString(ctx, "icon")
+                                val icon = if (iconRaw.equals("none", ignoreCase = true)) {
+                                    ResourceLocation.fromNamespaceAndPath("mystrixcore", "none")
+                                } else {
+                                    ResourceLocation.tryParse(iconRaw)
+                                }
+                                if (icon == null) {
+                                    ctx.source.sendFailure(Component.literal("§cIcono inválido. Usa none o namespace:ruta.png"))
+                                    return@executes 0
+                                }
+
                                 val title = StringArgumentType.getString(ctx, "title")
                                 val description = StringArgumentType.getString(ctx, "description")
                                 CoreServerState.setMissionNotice(ctx.source.server, title, description, color, icon)
@@ -415,7 +427,7 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix stage <closed|maintenance|waiting|open>") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names §8(global)") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix mission show <color> <icon> \"title\" <description>") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix mission show <color> <icon|none> \"title\" <description>") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix mission enabled <bool>|clear|status · missiontitle <targets> <seconds> <text>") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix pvpbiome add|remove|clear") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
