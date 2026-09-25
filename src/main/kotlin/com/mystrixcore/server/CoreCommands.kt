@@ -326,7 +326,8 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names · group") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix missiontitle <targets> <seconds> <text> · pvpbiome add|remove|clear") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix hud editor §8- mover/guardar HUD global con owo-lib") }, false)\n        source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix hud editor §8- mover/guardar HUD global con owo-lib") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix timer help §8- countdown/cronómetro") }, false)
         return 1
     }
