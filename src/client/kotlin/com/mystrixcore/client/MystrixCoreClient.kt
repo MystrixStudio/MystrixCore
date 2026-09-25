@@ -4,6 +4,7 @@ import com.mystrixcore.client.api.ClientCoreState
 import com.mystrixcore.client.cinematic.CinematicController
 import com.mystrixcore.client.hud.CoreHudElements
 import com.mystrixcore.client.hud.MystrixHud
+import com.mystrixcore.client.hud.ClientHudLayout
 import com.mystrixcore.client.network.ClientCoreNetworking
 import com.mystrixcore.client.timer.TimerClientModule
 import net.fabricmc.api.ClientModInitializer
@@ -28,6 +29,7 @@ object MystrixCoreClient : ClientModInitializer {
 
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             ClientCoreState.resetAll()
+            ClientHudLayout.reset()
             MystrixHud.resetSessionFaults()
             CinematicController.stop()
         }

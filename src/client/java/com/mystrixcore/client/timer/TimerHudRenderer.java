@@ -80,6 +80,10 @@ public final class TimerHudRenderer {
     }
 
     public static void renderAt(GuiGraphics graphics, DeltaTracker tickCounter, int topOffset) {
+        renderAt(graphics, tickCounter, graphics.guiWidth() / 2, topOffset);
+    }
+
+    public static void renderAt(GuiGraphics graphics, DeltaTracker tickCounter, int centerX, int topOffset) {
         View view = activeView();
         if (view.state == TimerSyncPayload.DisplayState.HIDDEN) return;
 
@@ -92,7 +96,10 @@ public final class TimerHudRenderer {
         }
 
         Font font = minecraft.font;
-        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, topOffset, 0xFFFFFFFF);
+        int half = Math.max(3, font.width(cachedText) / 2 + 3);
+        int clampedX = Math.max(half, Math.min(graphics.guiWidth() - half, centerX));
+        int clampedY = Math.max(2, Math.min(graphics.guiHeight() - 12, topOffset));
+        graphics.drawCenteredString(font, cachedText, clampedX, clampedY, 0xFFFFFFFF);
     }
 
     private static View activeView() {

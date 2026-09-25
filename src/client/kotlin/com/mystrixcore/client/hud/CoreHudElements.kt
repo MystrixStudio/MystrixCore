@@ -3,11 +3,13 @@ package com.mystrixcore.client.hud
 import com.mystrixcore.api.CoreStage
 import com.mystrixcore.client.api.ClientCoreState
 import com.mystrixcore.client.timer.TimerHudRenderer
+import com.mystrixcore.hud.HudLayoutModel
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
+import kotlin.math.max
 
 object CoreHudElements {
     private const val WHITE: Int = -1
@@ -26,64 +28,56 @@ object CoreHudElements {
             ClientCoreState.waitingGroupPlayer
 
     private object WaitingHud : HudElement {
-        override val id = "mystrixcore:waiting"
+        override val id = HudLayoutModel.WAITING
         override val priority = 10
         override fun shouldRender(client: Minecraft) = waitingIsVisible()
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
             val font = client.font
-            val center = graphics.guiWidth() / 2
-            var y = 10
-
-            graphics.drawCenteredString(
-                font,
-                Component.translatable("hud.mystrixcore.waiting"),
-                center,
-                y,
-                WHITE
-            )
-            y += 14
-
             val maxPlayers = ClientCoreState.waitingMax.coerceAtLeast(0)
             val current = ClientCoreState.waitingCurrent.coerceAtLeast(0)
+            val playersLeft = ClientCoreState.waitingPlayersLeft.coerceAtLeast(0)
             val count = if (maxPlayers > 0) "$current / $maxPlayers" else current.toString()
-            graphics.drawCenteredString(font, Component.literal(count), center, y, WHITE)
-            y += 14
 
-            if (maxPlayers > 0) {
-                val playersLeft = ClientCoreState.waitingPlayersLeft.coerceAtLeast(0)
-                graphics.drawCenteredString(
-                    font,
-                    Component.translatable("hud.mystrixcore.players_left", playersLeft),
-                    center,
-                    y,
-                    WHITE
-                )
-                y += 14
-            }
+            val lines = ArrayList<String>()
+            lines += Component.translatable("hud.mystrixcore.waiting").string
+            lines += count
+            if (maxPlayers > 0) lines += Component.translatable("hud.mystrixcore.players_left", playersLeft).string
 
             val names = ClientCoreState.waitingNames.joinToString("  •  ")
             if (names.isNotBlank()) {
-                for (line in wrap(font, names, (graphics.guiWidth() - 24).coerceAtLeast(80))) {
-                    graphics.drawCenteredString(font, Component.literal(line), center, y, WHITE)
-                    y += 11
-                }
+                lines += wrap(font, names, (graphics.guiWidth() - 24).coerceAtLeast(80))
+            }
+
+            val widest = lines.maxOfOrNull { font.width(it) } ?: 1
+            val blockHeight = max(10, lines.size * 12)
+            val centerX = clampedCenterX(id, graphics, widest)
+            var y = clampedY(id, graphics, blockHeight)
+
+            lines.forEach { line ->
+                graphics.drawCenteredString(font, Component.literal(line), centerX, y, WHITE)
+                y += 12
             }
         }
     }
 
     private object TimerHud : HudElement {
-        override val id = "mystrixcore:timer"
+        override val id = HudLayoutModel.TIMER
         override val priority = 20
         override fun shouldRender(client: Minecraft): Boolean = TimerHudRenderer.isVisible()
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
-            TimerHudRenderer.renderAt(graphics, tickCounter, if (waitingIsVisible()) 72 else 10)
+            TimerHudRenderer.renderAt(
+                graphics,
+                tickCounter,
+                ClientHudLayout.pixelX(id, graphics.guiWidth()),
+                ClientHudLayout.pixelY(id, graphics.guiHeight())
+            )
         }
     }
 
     private object MissionTitleHud : HudElement {
-        override val id = "mystrixcore:mission_title"
+        override val id = HudLayoutModel.MISSION
         override val priority = 30
         override fun shouldRender(client: Minecraft): Boolean =
             ClientCoreState.missionTitle.isNotBlank() &&
@@ -95,11 +89,11 @@ object CoreHudElements {
             val lines = wrap(font, ClientCoreState.missionTitle, maxWidth)
             if (lines.isEmpty()) return
 
-            val centerX = graphics.guiWidth() / 2
-            val totalHeight = lines.size * 12
-            var y = (graphics.guiHeight() - totalHeight) / 3
+            val widest = lines.maxOfOrNull { font.width(it) } ?: 1
+            val centerX = clampedCenterX(id, graphics, widest)
+            var y = clampedY(id, graphics, lines.size * 12)
 
-            for (line in lines) {
+            lines.forEach { line ->
                 graphics.drawCenteredString(font, Component.literal(line), centerX, y, WHITE)
                 y += 12
             }
@@ -107,7 +101,7 @@ object CoreHudElements {
     }
 
     private object PvpHud : HudElement {
-        override val id = "mystrixcore:pvp"
+        override val id = HudLayoutModel.PVP
         override val priority = 40
 
         override fun shouldRender(client: Minecraft): Boolean {
@@ -120,14 +114,14 @@ object CoreHudElements {
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
             val text = Component.translatable("hud.mystrixcore.pvp_zone")
-            val x = graphics.guiWidth() - client.font.width(text) - 6
-            val y = if (ClientCoreState.windowStatusEnabled) 20 else 6
-            graphics.drawString(client.font, text, x, y, WHITE, true)
+            val centerX = clampedCenterX(id, graphics, client.font.width(text))
+            val y = clampedY(id, graphics, 10)
+            graphics.drawCenteredString(client.font, text, centerX, y, WHITE)
         }
     }
 
     private object WindowStatusHud : HudElement {
-        override val id = "mystrixcore:window_status"
+        override val id = HudLayoutModel.WINDOW
         override val priority = 100
 
         override fun shouldRender(client: Minecraft): Boolean =
@@ -138,10 +132,6 @@ object CoreHudElements {
         }
     }
 
-    /**
-     * Public entrypoint used by the screen overlay hook so Window Status remains visible over ESC
-     * and every other vanilla/mod screen.
-     */
     @JvmStatic
     fun renderWindowStatusOverlay(graphics: GuiGraphics, client: Minecraft) {
         if (!ClientCoreState.windowStatusEnabled) return
@@ -151,8 +141,21 @@ object CoreHudElements {
         } else {
             Component.translatable("hud.mystrixcore.window_inactive")
         }
-        val x = graphics.guiWidth() - client.font.width(text) - 6
-        graphics.drawString(client.font, text, x, 6, WHITE, true)
+
+        val centerX = clampedCenterX(HudLayoutModel.WINDOW, graphics, client.font.width(text))
+        val y = clampedY(HudLayoutModel.WINDOW, graphics, 10)
+        graphics.drawCenteredString(client.font, text, centerX, y, WHITE)
+    }
+
+    private fun clampedCenterX(id: String, graphics: GuiGraphics, contentWidth: Int): Int {
+        val half = (contentWidth / 2 + 3).coerceAtLeast(3)
+        val maxX = (graphics.guiWidth() - half).coerceAtLeast(half)
+        return ClientHudLayout.pixelX(id, graphics.guiWidth()).coerceIn(half, maxX)
+    }
+
+    private fun clampedY(id: String, graphics: GuiGraphics, contentHeight: Int): Int {
+        val maxY = (graphics.guiHeight() - contentHeight - 2).coerceAtLeast(2)
+        return ClientHudLayout.pixelY(id, graphics.guiHeight()).coerceIn(2, maxY)
     }
 
     private fun wrap(font: Font, text: String, maxWidth: Int): List<String> {

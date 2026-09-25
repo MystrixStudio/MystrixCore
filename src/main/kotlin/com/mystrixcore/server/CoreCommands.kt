@@ -176,6 +176,8 @@ object CoreCommands {
                 1
             }))
         .then(Commands.literal("hud")
+            .then(Commands.literal("editor").executes { ctx -> openHudEditor(ctx.source) })
+            .then(Commands.literal("edit").executes { ctx -> openHudEditor(ctx.source) })
             .then(Commands.literal("list").executes { ctx -> hudList(ctx.source) })
             .then(Commands.literal("enable")
                 .then(Commands.argument("id", ResourceLocationArgument.id())
@@ -258,6 +260,17 @@ object CoreCommands {
         }, false)
         return targets.size
     }
+    private fun openHudEditor(source: net.minecraft.commands.CommandSourceStack): Int {
+        val player = try {
+            source.playerOrException
+        } catch (_: Throwable) {
+            source.sendFailure(Component.literal("§cEl editor HUD debe abrirse desde un jugador OP."))
+            return 0
+        }
+        HudLayoutService.openEditor(player)
+        source.sendSuccess({ Component.literal("§aEditor HUD abierto.") }, false)
+        return 1
+    }
     private fun hudList(source: net.minecraft.commands.CommandSourceStack): Int {
         source.sendSuccess({ Component.literal("§dHUD controlables por comando: §f${builtinHudIds.joinToString(", ")}") }, false)
         source.sendSuccess({ Component.literal("§8/mystrix hud enable|disable <id> <targets> · /mystrix hud reset <targets>") }, false)
@@ -313,7 +326,7 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names · group") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix missiontitle <targets> <seconds> <text> · pvpbiome add|remove|clear") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix hud editor §8- mover/guardar HUD global con owo-lib") }, false)\n        source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix timer help §8- countdown/cronómetro") }, false)
         return 1
     }

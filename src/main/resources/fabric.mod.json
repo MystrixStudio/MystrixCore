@@ -39,6 +39,7 @@
     "java": ">=21",
     "fabric-api": "*",
     "fabric-language-kotlin": "*",
-    "mystrixassets": ">=1.0.0"
+    "mystrixassets": ">=1.0.0",
+    "owo": ">=0.12.15.4"
   }
 }

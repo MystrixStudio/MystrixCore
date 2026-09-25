@@ -13,6 +13,7 @@ version = providers.gradleProperty("mystrixcore_version").orElse(providers.gradl
 group = "com.mystrixcore"
 
 repositories {
+    maven("https://maven.wispforest.io/releases")
 	// Add repositories to retrieve artifacts from in here.
 	// You should only use this when depending on other mods because
 	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
@@ -46,6 +47,7 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	modImplementation("net.fabricmc.fabric-api:fabric-api:${providers.gradleProperty("fabric_api_version").get()}")
     modImplementation("net.fabricmc:fabric-language-kotlin:${providers.gradleProperty("fabric_kotlin_version").get()}")
+    modImplementation("io.wispforest:owo-lib:${providers.gradleProperty("owo_version").get()}")
 }
 
 tasks.processResources {
@@ -168,7 +170,8 @@ val generateCoreDistDescriptors by tasks.registering {
                 "java": ">=21",
                 "fabric-api": "*",
                 "fabric-language-kotlin": "*",
-                "mystrixassets": ">=1.0.0"
+                "mystrixassets": ">=1.0.0",
+                "owo": ">=0.12.15.4"
               }
             }
             """.trimIndent()

@@ -10,10 +10,13 @@ import com.mystrixcore.client.api.ClientCoreState
 import com.mystrixcore.client.camera.CameraLockController
 import com.mystrixcore.client.cinematic.CinematicController
 import com.mystrixcore.client.hud.MystrixHud
+import com.mystrixcore.client.hud.ClientHudLayout
+import com.mystrixcore.client.hud.HudLayoutEditorScreen
 import com.mystrixcore.network.CoreC2SPayload
 import com.mystrixcore.network.CoreNetworking
 import com.mystrixcore.network.CoreS2CPayload
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
+import net.minecraft.client.Minecraft
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -119,6 +122,10 @@ object ClientCoreNetworking {
                 obj["biomes"].asJsonArray.forEach { ClientCoreState.pvpBiomes.add(it.asString) }
             }
             "mystrixcore:config" -> ClientCoreState.syncedConfigs[obj["namespace"].asString] = obj["json"].asString
+            "mystrixcore:hud_layout" -> ClientHudLayout.applyJson(json)
+            "mystrixcore:hud_editor_open" -> Minecraft.getInstance().execute {
+                Minecraft.getInstance().setScreen(HudLayoutEditorScreen())
+            }
             "mystrixcore:cinematic_start" -> CinematicController.start(json)
             "mystrixcore:cinematic_stop" -> CinematicController.stop()
             "mystrixcore:hud_control" -> {
