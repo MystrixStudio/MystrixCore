@@ -151,8 +151,8 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
 
         val title = "Notificación:"
         val description = listOf(
-            "¡Sigan a Eón y diríjanse al Punto de",
-            "Reunión!"
+            "¡Sigan a Eón y diríjanse al Punto",
+            "de Reunión!"
         )
         val hint = "[Presiona O] para ocultar aviso"
         val baseColor = 0xFF00E65A.toInt()

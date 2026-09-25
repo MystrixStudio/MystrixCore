@@ -41,7 +41,7 @@ object MissionNoticeHud : HudElement {
         val title = ClientCoreState.missionNoticeTitle
         val description = ClientCoreState.missionNoticeDescription
 
-        val maxTextWidth = (graphics.guiWidth() * 0.34).roundToInt().coerceIn(140, 320)
+        val maxTextWidth = (graphics.guiWidth() * 0.30).roundToInt().coerceIn(150, 280)
         val descriptionLines = wrap(font, description, maxTextWidth)
         val icon = resolveIcon(client)
 
@@ -55,7 +55,9 @@ object MissionNoticeHud : HudElement {
         val hintText = "[Presiona O] para ocultar aviso"
         val hintWidth = font.width(hintText)
 
-        val contentWidth = max(max(titleWidth, descriptionWidth), hintWidth).coerceAtLeast(110)
+        val contentWidth = max(max(titleWidth, descriptionWidth), hintWidth)
+            .coerceAtLeast(110)
+            .coerceAtMost(maxTextWidth)
         val panelWidth = (contentWidth + PAD_X * 2)
             .coerceAtMost(graphics.guiWidth() - 8)
             .coerceAtLeast(140)
@@ -167,25 +169,68 @@ object MissionNoticeHud : HudElement {
 
     private fun wrap(font: Font, text: String, maxWidth: Int): List<String> {
         if (text.isBlank()) return emptyList()
+
         val output = ArrayList<String>()
+        val safeWidth = maxWidth.coerceAtLeast(40)
+
+        fun flushHardWrapped(token: String) {
+            var remaining = token
+            while (remaining.isNotEmpty()) {
+                val part = font.plainSubstrByWidth(remaining, safeWidth)
+                if (part.isEmpty()) {
+                    // Defensive fallback for unusual glyph providers
+                    output += remaining.take(1)
+                    remaining = remaining.drop(1)
+                } else {
+                    output += part
+                    remaining = remaining.substring(part.length)
+                }
+            }
+        }
+
         text.replace("\r", "").split("\n").forEach { paragraph ->
             if (paragraph.isBlank()) {
                 output += ""
                 return@forEach
             }
+
             var line = ""
+
             paragraph.split(Regex("\\s+")).forEach { word ->
+                if (word.isEmpty()) return@forEach
+
+                // Even a single unbroken token is never allowed to exceed maxWidth
+                if (font.width(word) > safeWidth) {
+                    if (line.isNotEmpty()) {
+                        output += line
+                        line = ""
+                    }
+                    flushHardWrapped(word)
+                    return@forEach
+                }
+
                 val candidate = if (line.isEmpty()) word else "$line $word"
-                if (font.width(candidate) <= maxWidth) {
+                if (font.width(candidate) <= safeWidth) {
                     line = candidate
                 } else {
                     if (line.isNotEmpty()) output += line
                     line = word
                 }
             }
+
             if (line.isNotEmpty()) output += line
         }
-        return output.take(8)
+
+        // Keep the notification safe on very small screens
+        val maxLines = 10
+        if (output.size <= maxLines) return output
+
+        val clipped = output.take(maxLines).toMutableList()
+        val last = clipped.lastOrNull().orEmpty()
+        val ellipsis = "..."
+        val room = (safeWidth - font.width(ellipsis)).coerceAtLeast(1)
+        clipped[clipped.lastIndex] = font.plainSubstrByWidth(last, room) + ellipsis
+        return clipped
     }
 
     private fun shade(rgb: Int, factor: Float): Int {
