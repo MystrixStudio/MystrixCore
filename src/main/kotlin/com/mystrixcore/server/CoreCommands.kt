@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType
 import com.mystrixcore.api.CorePerspective
 import com.mystrixcore.api.CoreStage
 import com.mystrixcore.api.MystrixCoreApi
+import com.mystrixcore.control.MinecraftControlPolicy
 import com.mystrixcore.network.CoreNetworking
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.minecraft.commands.Commands
@@ -197,6 +198,53 @@ object CoreCommands {
                 CoreServerState.setVanish(ctx.source.server, player.uuid.toString(), BoolArgumentType.getBool(ctx, "value"))
                 1
             }))
+        .then(Commands.literal("minecraft")
+            .then(Commands.literal("list").executes { ctx ->
+                ctx.source.sendSuccess({
+                    Component.literal("§dFunciones bloqueables: §f${MinecraftControlPolicy.FEATURES.joinToString(", ")} §8| §fall")
+                }, false)
+                1
+            })
+            .then(Commands.literal("disable")
+                .then(Commands.argument("feature", StringArgumentType.word())
+                    .suggests { _, builder -> SharedSuggestionProvider.suggest(MinecraftControlPolicy.FEATURES + "all", builder) }
+                    .executes { ctx ->
+                        val feature = StringArgumentType.getString(ctx, "feature")
+                        if (!CoreServerState.setMinecraftFeatureBlocked(ctx.source.server, feature, true)) {
+                            ctx.source.sendFailure(Component.literal("§cFunción desconocida: $feature"))
+                            return@executes 0
+                        }
+                        ctx.source.sendSuccess({ Component.literal("§aMinecraft function '$feature' -> DISABLED para no-OP.") }, false)
+                        1
+                    }))
+            .then(Commands.literal("enable")
+                .then(Commands.argument("feature", StringArgumentType.word())
+                    .suggests { _, builder -> SharedSuggestionProvider.suggest(MinecraftControlPolicy.FEATURES + "all", builder) }
+                    .executes { ctx ->
+                        val feature = StringArgumentType.getString(ctx, "feature")
+                        if (!CoreServerState.setMinecraftFeatureBlocked(ctx.source.server, feature, false)) {
+                            ctx.source.sendFailure(Component.literal("§cFunción desconocida: $feature"))
+                            return@executes 0
+                        }
+                        ctx.source.sendSuccess({ Component.literal("§aMinecraft function '$feature' -> ENABLED.") }, false)
+                        1
+                    }))
+            .then(Commands.literal("reset").executes { ctx ->
+                CoreServerState.resetMinecraftPolicy(ctx.source.server)
+                ctx.source.sendSuccess({ Component.literal("§aPolítica Minecraft restablecida: sin bloqueos.") }, false)
+                1
+            })
+            .then(Commands.literal("sync").executes { ctx ->
+                CoreServerState.syncMinecraftPolicy(ctx.source.server)
+                ctx.source.sendSuccess({ Component.literal("§aPolítica Minecraft resincronizada; bypass OP actualizado.") }, false)
+                1
+            })
+            .then(Commands.literal("status").executes { ctx ->
+                ctx.source.sendSuccess({
+                    Component.literal("§dMinecraft policy §7blocked=§f${CoreServerState.minecraftPolicyStatus(ctx.source.server)} §8| §aOP bypass")
+                }, false)
+                1
+            }))
         .then(Commands.literal("hud")
             .then(Commands.literal("editor").executes { ctx -> openHudEditor(ctx.source) })
             .then(Commands.literal("edit").executes { ctx -> openHudEditor(ctx.source) })
@@ -371,6 +419,7 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§f/mystrix mission enabled <bool>|clear|status · missiontitle <targets> <seconds> <text>") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix pvpbiome add|remove|clear") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix minecraft list|disable|enable|reset|status|sync §8- bloqueos globales, OP bypass") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix hud editor §8- mover/guardar HUD global con owo-lib") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix timer help §8- countdown/cronómetro") }, false)

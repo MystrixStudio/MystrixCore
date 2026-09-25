@@ -108,6 +108,11 @@ object ClientCoreNetworking {
                 ClientCoreState.missionNoticeIcon = obj.get("icon")?.asString ?: ""
                 ClientCoreState.missionNoticeUpdatedAtMs = System.currentTimeMillis()
             }
+            "mystrixcore:minecraft_policy" -> {
+                ClientCoreState.minecraftPolicyBypass = obj.get("bypass")?.asBoolean ?: false
+                ClientCoreState.blockedMinecraftFeatures.clear()
+                obj.getAsJsonArray("blocked")?.forEach { ClientCoreState.blockedMinecraftFeatures.add(it.asString) }
+            }
             "mystrixcore:window_status" -> {
                 ClientCoreState.windowStatusEnabled = obj.get("enabled")?.asBoolean ?: false
             }

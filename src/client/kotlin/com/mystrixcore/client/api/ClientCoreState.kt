@@ -34,6 +34,9 @@ object ClientCoreState {
     @Volatile var windowStatusEnabled: Boolean = false
     @Volatile var lockedPerspective: CorePerspective? = null
 
+    @Volatile var minecraftPolicyBypass: Boolean = false
+    val blockedMinecraftFeatures: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     @Volatile var lastNetworkAction: String = ""
     @Volatile var lastNetworkPacketAtMs: Long = 0L
     @Volatile var networkPacketCount: Long = 0L
@@ -84,6 +87,8 @@ object ClientCoreState {
 
         windowStatusEnabled = false
         lockedPerspective = null
+        minecraftPolicyBypass = false
+        blockedMinecraftFeatures.clear()
 
         lastNetworkAction = ""
         lastNetworkPacketAtMs = 0L
