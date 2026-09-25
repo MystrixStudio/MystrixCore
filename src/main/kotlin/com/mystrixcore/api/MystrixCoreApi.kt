@@ -21,6 +21,7 @@ import com.mystrixcore.api.cinematic.CinematicSequence
 import com.mystrixcore.server.CoreServerState
 import com.mystrixcore.scheduler.CoreSchedulerService
 import com.mystrixcore.server.storage.FileStorageService
+import com.mystrixcore.server.assets.ServerRuntimeAssetService
 import com.mystrixcore.server.network.CoreNetworkFacade
 import com.mystrixcore.server.scheduler.CoreSchedulerFacade
 import com.mystrixcore.timer.TimerModule
@@ -51,6 +52,7 @@ object MystrixCoreApi {
     private val localizationService = LocalizationService()
     private val schedulerFacade: SchedulerService = CoreSchedulerFacade()
     private val networkFacade: MystrixNetworkService = CoreNetworkFacade()
+    private val runtimeAssetService = ServerRuntimeAssetService()
 
     @JvmStatic fun services(): MystrixServiceRegistry = serviceRegistry
     @JvmStatic fun modules(): MystrixModuleRegistry = moduleRegistry
@@ -65,6 +67,7 @@ object MystrixCoreApi {
     @JvmStatic fun scheduler(): SchedulerService = schedulerFacade
     @JvmStatic fun network(): MystrixNetworkService = networkFacade
     @JvmStatic fun runtimeAssets(): Optional<RuntimeAssetService> = serviceRegistry.find(RuntimeAssetService::class.java)
+    @JvmStatic fun serverRuntimeAssets(): ServerRuntimeAssetService = runtimeAssetService
 
     /** Registers Core-owned services exactly once. Safe to call again after an integrated-server restart. */
     @JvmStatic fun bootstrapCoreServices() {
@@ -78,6 +81,7 @@ object MystrixCoreApi {
         serviceRegistry.register(LocalizationService::class.java, localizationService)
         serviceRegistry.register(SchedulerService::class.java, schedulerFacade)
         serviceRegistry.register(MystrixNetworkService::class.java, networkFacade)
+        serviceRegistry.register(RuntimeAssetService::class.java, runtimeAssetService)
     }
 
     @JvmStatic fun requireApi(minimum: ApiVersion) {

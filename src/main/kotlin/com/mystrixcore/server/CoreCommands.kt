@@ -7,6 +7,7 @@ import com.mystrixcore.api.CorePerspective
 import com.mystrixcore.api.CoreStage
 import com.mystrixcore.api.MystrixCoreApi
 import com.mystrixcore.network.CoreNetworking
+import com.mystrixcore.server.assets.AssetCommands
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.minecraft.commands.Commands
 import net.minecraft.commands.SharedSuggestionProvider
@@ -44,6 +45,7 @@ object CoreCommands {
             .executes { ctx -> runDiagnostics(ctx.source, false) }
             .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
         .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
+        .then(AssetCommands.node())
         .then(Commands.literal("stage")
             .then(Commands.argument("value", StringArgumentType.word())
                 .suggests { _, builder -> SharedSuggestionProvider.suggest(listOf("closed", "maintenance", "waiting", "open"), builder) }
@@ -291,6 +293,7 @@ object CoreCommands {
     private fun help(source: net.minecraft.commands.CommandSourceStack): Int {
         source.sendSuccess({ Component.literal("§dMystrixCore comandos OP") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix status|debug|modules|services|validate|reload") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix asset help §8- runtime PNG backend/chunks") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix stage <closed|maintenance|waiting|open>") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names · group") }, false)
