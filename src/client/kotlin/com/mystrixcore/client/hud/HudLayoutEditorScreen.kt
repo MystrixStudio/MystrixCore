@@ -146,51 +146,67 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         val font = minecraft?.font ?: return
         val id = HudLayoutModel.MISSION_NOTICE
         val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
-        val centerX = (point.x * width).roundToInt().coerceIn(95, (width - 95).coerceAtLeast(95))
-        val topY = (point.y * height).roundToInt().coerceIn(12, (height - 82).coerceAtLeast(12))
 
-        val title = "Notificación:"
-        val description = listOf(
-            "¡Sigan a Eón y diríjanse al Punto",
-            "de Reunión!"
-        )
+        val panelWidth = 272.coerceAtMost((width - 8).coerceAtLeast(170)).coerceAtLeast(170)
+        val innerWidth = (panelWidth - 24).coerceAtLeast(80)
+
+        val centerX = (point.x * width).roundToInt()
+            .coerceIn(panelWidth / 2 + 4, (width - panelWidth / 2 - 4).coerceAtLeast(panelWidth / 2 + 4))
+
+        val title = "MOMENTO REVIL"
+        val descriptionText =
+            "¡Revil ha invocado una lluvia de meteoritos y ha DESACTIVADO el Nether! " +
+            "Eón ha creado un refugio para resistir. Deben llegar antes que termine el tiempo..."
         val hint = "[Presiona O] para ocultar aviso"
-        val baseColor = 0xFF00E65A.toInt()
-        val titleColor = 0xFF00A83F.toInt()
 
-        val contentWidth = maxOf(
-            font.width(title),
-            description.maxOf { font.width(it) },
-            font.width(hint)
-        )
-        val panelWidth = contentWidth + 24
-        val panelHeight = 73
-        val left = (centerX - panelWidth / 2).coerceIn(4, (width - panelWidth - 4).coerceAtLeast(4))
+        val description = ArrayList<String>()
+        var line = ""
+        descriptionText.split(Regex("\\s+")).forEach { word ->
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (font.width(candidate) <= innerWidth) {
+                line = candidate
+            } else {
+                if (line.isNotEmpty()) description += line
+                line = word
+            }
+        }
+        if (line.isNotEmpty()) description += line
+
+        val panelHeight = 10 + 9 + 7 + description.size.coerceAtLeast(1) * 11 + 14 + 9 + 10
+        val topY = (point.y * height).roundToInt()
+            .coerceIn(4, (height - panelHeight - 4).coerceAtLeast(4))
+
+        val left = (centerX - panelWidth / 2)
+            .coerceIn(4, (width - panelWidth - 4).coerceAtLeast(4))
 
         graphics.fill(
             left,
             topY,
-            (left + panelWidth).coerceAtMost(width),
-            (topY + panelHeight).coerceAtMost(height),
+            left + panelWidth,
+            topY + panelHeight,
             0x96000000.toInt()
         )
 
         val textX = left + 12
+        val titleColor = 0xFFB81F2D.toInt()
+        val bodyColor = 0xFFFF5666.toInt()
+
         val titleComponent = Component.literal(title)
         graphics.drawString(font, titleComponent, textX, topY + 10, titleColor, true)
         graphics.drawString(font, titleComponent, textX + 1, topY + 10, titleColor, false)
 
-        var y = topY + 27
-        description.forEach { line ->
-            graphics.drawString(font, Component.literal(line), textX, y, baseColor, true)
+        var y = topY + 26
+        description.forEach { lineText ->
+            graphics.drawString(font, Component.literal(lineText), textX, y, bodyColor, true)
             y += 11
         }
 
+        y += 14
         graphics.drawString(
             font,
             Component.literal(hint),
             textX,
-            topY + 58,
+            y,
             0xFFD2D2D2.toInt(),
             true
         )
@@ -198,8 +214,8 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         previewRects[id] = PreviewRect(
             left,
             topY,
-            (left + panelWidth).coerceAtMost(width),
-            (topY + panelHeight).coerceAtMost(height)
+            left + panelWidth,
+            topY + panelHeight
         )
     }
 

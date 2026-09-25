@@ -18,6 +18,8 @@ object MissionNoticeHud : HudElement {
     private const val PAD_X = 12
     private const val PAD_TOP = 10
     private const val PAD_BOTTOM = 10
+    private const val TARGET_PANEL_W = 272
+    private const val MIN_PANEL_W = 170
     private const val ICON_SIZE = 14
     private const val ICON_GAP = 5
     private const val TITLE_TO_BODY = 7
@@ -41,29 +43,27 @@ object MissionNoticeHud : HudElement {
         val title = ClientCoreState.missionNoticeTitle
         val description = ClientCoreState.missionNoticeDescription
 
-        val maxTextWidth = (graphics.guiWidth() * 0.30).roundToInt().coerceIn(150, 280)
-        val descriptionLines = wrap(font, description, maxTextWidth)
-        val icon = resolveIcon(client)
+        // Reference-style card: width is stable and content grows vertically.
+        val panelWidth = TARGET_PANEL_W
+            .coerceAtMost((graphics.guiWidth() - 8).coerceAtLeast(MIN_PANEL_W))
+            .coerceAtLeast(MIN_PANEL_W)
+        val innerWidth = (panelWidth - PAD_X * 2).coerceAtLeast(80)
 
-        val titleText = title
+        val icon = resolveIcon(client)
         val iconSpace = if (icon != null) ICON_SIZE + ICON_GAP else 0
-        // +1 px accounts for the fake-bold second pass
-        val titleWidth = iconSpace + font.width(titleText) + 1
-        val descriptionWidth = descriptionLines.maxOfOrNull { font.width(it) } ?: 0
+        val titleAvailableWidth = (innerWidth - iconSpace - 1).coerceAtLeast(40)
+        val titleText = fitSingleLine(font, title, titleAvailableWidth)
+
+        val fixedChromeHeight = PAD_TOP + 9 + TITLE_TO_BODY + HINT_GAP + 9 + PAD_BOTTOM
+        val maxDescriptionLines = ((graphics.guiHeight() - fixedChromeHeight - 16) / BODY_LINE_H)
+            .coerceIn(2, 12)
+        val descriptionLines = wrap(font, description, innerWidth, maxDescriptionLines)
 
         // Deliberately fixed Spanish wording to match the event UI design.
         val hintText = "[Presiona O] para ocultar aviso"
-        val hintWidth = font.width(hintText)
-
-        val contentWidth = max(max(titleWidth, descriptionWidth), hintWidth)
-            .coerceAtLeast(110)
-            .coerceAtMost(maxTextWidth)
-        val panelWidth = (contentWidth + PAD_X * 2)
-            .coerceAtMost(graphics.guiWidth() - 8)
-            .coerceAtLeast(140)
 
         val bodyHeight = max(1, descriptionLines.size) * BODY_LINE_H
-        val panelHeight = PAD_TOP + 9 + TITLE_TO_BODY + bodyHeight + HINT_GAP + 9 + PAD_BOTTOM
+        val panelHeight = fixedChromeHeight + bodyHeight
 
         val anchorX = ClientHudLayout.pixelX(id, graphics.guiWidth())
         val anchorY = ClientHudLayout.pixelY(id, graphics.guiHeight())
@@ -167,18 +167,24 @@ object MissionNoticeHud : HudElement {
         return if (client.resourceManager.getResource(id).isPresent) id else null
     }
 
-    private fun wrap(font: Font, text: String, maxWidth: Int): List<String> {
+    private fun fitSingleLine(font: Font, text: String, maxWidth: Int): String {
+        if (font.width(text) <= maxWidth) return text
+        val ellipsis = "..."
+        val room = (maxWidth - font.width(ellipsis)).coerceAtLeast(1)
+        return font.plainSubstrByWidth(text, room) + ellipsis
+    }
+
+    private fun wrap(font: Font, text: String, maxWidth: Int, maxLines: Int): List<String> {
         if (text.isBlank()) return emptyList()
 
         val output = ArrayList<String>()
         val safeWidth = maxWidth.coerceAtLeast(40)
 
-        fun flushHardWrapped(token: String) {
+        fun appendHardWrapped(token: String) {
             var remaining = token
-            while (remaining.isNotEmpty()) {
+            while (remaining.isNotEmpty() && output.size < maxLines) {
                 val part = font.plainSubstrByWidth(remaining, safeWidth)
                 if (part.isEmpty()) {
-                    // Defensive fallback for unusual glyph providers
                     output += remaining.take(1)
                     remaining = remaining.drop(1)
                 } else {
@@ -188,25 +194,27 @@ object MissionNoticeHud : HudElement {
             }
         }
 
-        text.replace("\r", "").split("\n").forEach { paragraph ->
+        loop@ for (paragraph in text.replace("\r", "").split("\n")) {
+            if (output.size >= maxLines) break
+
             if (paragraph.isBlank()) {
                 output += ""
-                return@forEach
+                continue
             }
 
             var line = ""
+            for (word in paragraph.split(Regex("\\s+"))) {
+                if (word.isEmpty()) continue
+                if (output.size >= maxLines) break@loop
 
-            paragraph.split(Regex("\\s+")).forEach { word ->
-                if (word.isEmpty()) return@forEach
-
-                // Even a single unbroken token is never allowed to exceed maxWidth
                 if (font.width(word) > safeWidth) {
                     if (line.isNotEmpty()) {
                         output += line
                         line = ""
+                        if (output.size >= maxLines) break@loop
                     }
-                    flushHardWrapped(word)
-                    return@forEach
+                    appendHardWrapped(word)
+                    continue
                 }
 
                 val candidate = if (line.isEmpty()) word else "$line $word"
@@ -214,23 +222,28 @@ object MissionNoticeHud : HudElement {
                     line = candidate
                 } else {
                     if (line.isNotEmpty()) output += line
+                    if (output.size >= maxLines) break@loop
                     line = word
                 }
             }
 
-            if (line.isNotEmpty()) output += line
+            if (line.isNotEmpty() && output.size < maxLines) {
+                output += line
+            }
         }
 
-        // Keep the notification safe on very small screens
-        val maxLines = 10
-        if (output.size <= maxLines) return output
+        // If text was clipped by the screen-safe line limit, show an ellipsis.
+        if (output.size >= maxLines) {
+            val lastIndex = output.lastIndex
+            if (lastIndex >= 0) {
+                val ellipsis = "..."
+                val room = (safeWidth - font.width(ellipsis)).coerceAtLeast(1)
+                val last = output[lastIndex]
+                output[lastIndex] = font.plainSubstrByWidth(last, room) + ellipsis
+            }
+        }
 
-        val clipped = output.take(maxLines).toMutableList()
-        val last = clipped.lastOrNull().orEmpty()
-        val ellipsis = "..."
-        val room = (safeWidth - font.width(ellipsis)).coerceAtLeast(1)
-        clipped[clipped.lastIndex] = font.plainSubstrByWidth(last, room) + ellipsis
-        return clipped
+        return output
     }
 
     private fun shade(rgb: Int, factor: Float): Int {
