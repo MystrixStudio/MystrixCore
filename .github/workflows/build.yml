@@ -4,6 +4,8 @@
 # against bad commits.
 
 name: build
+permissions:
+  contents: write
 on: [pull_request, push]
 
 jobs:
@@ -23,8 +25,16 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
-      - name: capture build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: Artifacts
-          path: build/libs/
+      - name: publish jars to dist
+        if: github.actor != 'github-actions[bot]'
+        run: |
+          mkdir -p dist
+          cp build/libs/*-server.jar dist/mystrixcore-server.jar
+          cp build/libs/*-client.jar dist/mystrixcore-client.jar
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/mystrixcore-server.jar dist/mystrixcore-client.jar
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish compiled MystrixCore JARs [skip ci]"
+            git push origin HEAD:ui-overhaul-v1
+          fi
