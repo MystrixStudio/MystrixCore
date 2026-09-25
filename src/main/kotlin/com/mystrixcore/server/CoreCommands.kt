@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.BoolArgumentType
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mystrixcore.api.CorePerspective
+import com.mystrixcore.api.CoreStage
 import com.mystrixcore.api.MystrixCoreApi
 import com.mystrixcore.network.CoreNetworking
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
@@ -11,6 +12,7 @@ import net.minecraft.commands.Commands
 import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.commands.arguments.EntityArgument
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 
 /** All MystrixCore administration is command-first and OP-only. */
 object CoreCommands {
@@ -42,15 +44,68 @@ object CoreCommands {
             .executes { ctx -> runDiagnostics(ctx.source, false) }
             .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
         .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
+        .then(Commands.literal("stage")
+            .then(Commands.argument("value", StringArgumentType.word())
+                .suggests { _, builder -> SharedSuggestionProvider.suggest(listOf("closed", "maintenance", "waiting", "open"), builder) }
+                .executes { ctx ->
+                    val stage = try {
+                        CoreStage.valueOf(StringArgumentType.getString(ctx, "value").uppercase())
+                    } catch (_: IllegalArgumentException) {
+                        ctx.source.sendFailure(Component.literal("§cStage inválido. Usa closed|maintenance|waiting|open."))
+                        return@executes 0
+                    }
+                    CoreServerState.setStage(ctx.source.server, stage)
+                    ctx.source.sendSuccess({ Component.literal("§aStage MystrixCore -> §f${stage.name}") }, false)
+                    1
+                }))
         .then(Commands.literal("waiting")
             .then(Commands.literal("visible")
                 .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
                     val visible = BoolArgumentType.getBool(ctx, "value")
-                    val server = ctx.source.server
-                    CoreServerState.setWaitingPresentation(server, visible, 0)
+                    CoreServerState.setWaitingVisible(ctx.source.server, visible)
                     ctx.source.sendSuccess({ Component.literal("§aWaiting HUD visible=$visible") }, false)
                     1
                 }))
+            .then(Commands.literal("playersleft")
+                .then(Commands.argument("value", IntegerArgumentType.integer(0)).executes { ctx ->
+                    val value = IntegerArgumentType.getInteger(ctx, "value")
+                    CoreServerState.setWaitingPlayersLeft(ctx.source.server, value)
+                    ctx.source.sendSuccess({ Component.literal("§aWaiting playersLeft=$value") }, false)
+                    1
+                }))
+            .then(Commands.literal("names")
+                .then(Commands.literal("clear").executes { ctx ->
+                    CoreServerState.setWaitingNames(ctx.source.server, emptyList())
+                    1
+                })
+                .then(Commands.argument("value", StringArgumentType.greedyString()).executes { ctx ->
+                    val names = StringArgumentType.getString(ctx, "value")
+                        .split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                    CoreServerState.setWaitingNames(ctx.source.server, names)
+                    1
+                }))
+            .then(Commands.literal("namesfrom")
+                .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
+                    val players = EntityArgument.getPlayers(ctx, "targets")
+                    CoreServerState.setWaitingNames(ctx.source.server, players.map { it.scoreboardName })
+                    1
+                }))
+            .then(Commands.literal("group")
+                .then(Commands.argument("targets", EntityArgument.players())
+                    .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
+                        val players = EntityArgument.getPlayers(ctx, "targets")
+                        val value = BoolArgumentType.getBool(ctx, "value")
+                        CoreServerState.setWaitingGroupPlayer(ctx.source.server, players, value)
+                        ctx.source.sendSuccess({ Component.literal("§aWaiting groupPlayer=$value para ${players.size} jugador(es).") }, false)
+                        players.size
+                    })))
+            .then(Commands.literal("groupreset").executes { ctx ->
+                CoreServerState.clearWaitingGroupOverrides(ctx.source.server)
+                ctx.source.sendSuccess({ Component.literal("§aWaiting groupPlayer volvió a true por defecto para todos.") }, false)
+                1
+            })
             .then(Commands.argument("current", IntegerArgumentType.integer(0))
                 .then(Commands.argument("max", IntegerArgumentType.integer(0)).executes { ctx ->
                     CoreServerState.setWaiting(
@@ -60,6 +115,42 @@ object CoreCommands {
                     )
                     1
                 })))
+        .then(Commands.literal("missiontitle")
+            .then(Commands.argument("targets", EntityArgument.players())
+                .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 300))
+                    .then(Commands.argument("text", StringArgumentType.greedyString()).executes { ctx ->
+                        val targets = EntityArgument.getPlayers(ctx, "targets")
+                        val durationMs = IntegerArgumentType.getInteger(ctx, "seconds") * 1000L
+                        val text = StringArgumentType.getString(ctx, "text")
+                        targets.forEach { CoreServerState.showMissionTitle(it, text, durationMs) }
+                        ctx.source.sendSuccess({ Component.literal("§aMission title enviado a ${targets.size} jugador(es).") }, false)
+                        targets.size
+                    }))))
+        .then(Commands.literal("pvpbiome")
+            .then(Commands.literal("add")
+                .then(Commands.argument("id", StringArgumentType.word()).executes { ctx ->
+                    val id = ResourceLocation.tryParse(StringArgumentType.getString(ctx, "id"))
+                    if (id == null) {
+                        ctx.source.sendFailure(Component.literal("§cBiome id inválido."))
+                        return@executes 0
+                    }
+                    CoreServerState.addPvpBiome(ctx.source.server, id)
+                    1
+                }))
+            .then(Commands.literal("remove")
+                .then(Commands.argument("id", StringArgumentType.word()).executes { ctx ->
+                    val id = ResourceLocation.tryParse(StringArgumentType.getString(ctx, "id"))
+                    if (id == null) {
+                        ctx.source.sendFailure(Component.literal("§cBiome id inválido."))
+                        return@executes 0
+                    }
+                    CoreServerState.removePvpBiome(ctx.source.server, id)
+                    1
+                }))
+            .then(Commands.literal("clear").executes { ctx ->
+                CoreServerState.clearPvpBiomes(ctx.source.server)
+                1
+            }))
         .then(Commands.literal("windowstatus")
             .then(Commands.argument("enabled", BoolArgumentType.bool()).executes { ctx ->
                 val enabled = BoolArgumentType.getBool(ctx, "enabled")
@@ -201,7 +292,9 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§dMystrixCore comandos OP") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix status|debug|modules|services|validate|reload") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · waiting visible <bool>") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix stage <closed|maintenance|waiting|open>") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names · group") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix missiontitle <targets> <seconds> <text> · pvpbiome add|remove|clear") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix timer help §8- countdown/cronómetro") }, false)

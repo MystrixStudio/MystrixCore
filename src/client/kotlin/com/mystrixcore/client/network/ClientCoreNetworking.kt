@@ -75,14 +75,20 @@ object ClientCoreNetworking {
                     addProperty("api", MystrixCoreApi.API_VERSION.toString())
                 }.toString())
             }
-            "mystrixcore:stage" -> ClientCoreState.stage = CoreStage.valueOf(obj["value"].asString)
+            "mystrixcore:stage" -> {
+                val next = CoreStage.valueOf(obj["value"].asString)
+                if (ClientCoreState.stage != next) ClientCoreState.stageChangedAtMs = System.currentTimeMillis()
+                ClientCoreState.stage = next
+            }
             "mystrixcore:waiting" -> {
                 ClientCoreState.waitingCurrent = obj.get("current")?.asInt?.coerceAtLeast(0) ?: 0
                 ClientCoreState.waitingMax = obj.get("max")?.asInt?.coerceAtLeast(0) ?: 0
                 ClientCoreState.waitingNames = obj.getAsJsonArray("names")?.map { it.asString } ?: emptyList()
                 ClientCoreState.waitingVisible = obj.get("visible")?.asBoolean ?: true
+                ClientCoreState.waitingGroupPlayer = obj.get("groupPlayer")?.asBoolean ?: true
                 ClientCoreState.waitingPlayersLeft = obj.get("playersLeft")?.asInt?.coerceAtLeast(0)
                     ?: (ClientCoreState.waitingMax - ClientCoreState.waitingCurrent).coerceAtLeast(0)
+                ClientCoreState.waitingUpdatedAtMs = System.currentTimeMillis()
             }
             "mystrixcore:mission_title" -> {
                 val now = System.currentTimeMillis()

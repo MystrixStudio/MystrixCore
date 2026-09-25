@@ -21,7 +21,9 @@ object CoreHudElements {
     }
 
     private fun waitingIsVisible(): Boolean =
-        ClientCoreState.stage == CoreStage.WAITING && ClientCoreState.waitingVisible
+        ClientCoreState.stage == CoreStage.WAITING &&
+            ClientCoreState.waitingVisible &&
+            ClientCoreState.waitingGroupPlayer
 
     private object WaitingHud : HudElement {
         override val id = "mystrixcore:waiting"
@@ -42,15 +44,27 @@ object CoreHudElements {
             val maxBoxWidth = (width - 24).coerceAtLeast(140)
             val boxW = max(230, contentWidth + 28).coerceAtMost(maxBoxWidth)
             val x = (width - boxW) / 2
-            val y = 16
+            val ageMs = (System.currentTimeMillis() - ClientCoreState.stageChangedAtMs).coerceAtLeast(0L)
+            val enter = if (ClientCoreState.stageChangedAtMs <= 0L) 1f else (ageMs / 220f).coerceIn(0f, 1f)
+            val y = (8 + 8 * enter).toInt()
             val hasNames = rawNames.isNotBlank()
             val h = if (hasNames) 78 else 64
 
-            MystrixUiStyle.panel(graphics, x, y, boxW, h)
-            graphics.fill(x, y, x + boxW, y + 2, MystrixUiStyle.ACCENT)
+            graphics.fill(
+                x - 3, y - 3, x + boxW + 3, y + h + 3,
+                MystrixUiStyle.withAlpha(MystrixUiStyle.ACCENT, 0.10f * enter)
+            )
+            MystrixUiStyle.panelAlpha(graphics, x, y, boxW, h, enter)
+            graphics.fill(x, y, x + boxW, y + 2, MystrixUiStyle.withAlpha(MystrixUiStyle.ACCENT, enter))
 
-            graphics.drawCenteredString(font, Component.literal(title), width / 2, y + 9, MystrixUiStyle.TEXT)
-            graphics.drawCenteredString(font, Component.literal("§d$count"), width / 2, y + 23, MystrixUiStyle.ACCENT)
+            graphics.drawCenteredString(
+                font, Component.literal(title), width / 2, y + 9,
+                MystrixUiStyle.withAlpha(MystrixUiStyle.TEXT, enter)
+            )
+            graphics.drawCenteredString(
+                font, Component.literal("§d$count"), width / 2, y + 23,
+                MystrixUiStyle.withAlpha(MystrixUiStyle.ACCENT, enter)
+            )
 
             if (maxPlayers > 0) {
                 MystrixUiStyle.progress(
@@ -63,12 +77,18 @@ object CoreHudElements {
                     MystrixUiStyle.ACCENT
                 )
                 val left = Component.translatable("hud.mystrixcore.players_left", playersLeft)
-                graphics.drawCenteredString(font, left, width / 2, y + 47, MystrixUiStyle.MUTED)
+                graphics.drawCenteredString(
+                    font, left, width / 2, y + 47,
+                    MystrixUiStyle.withAlpha(MystrixUiStyle.MUTED, enter)
+                )
             }
 
             if (hasNames) {
                 val names = MystrixUiStyle.ellipsize(font, rawNames, boxW - 24)
-                graphics.drawCenteredString(font, Component.literal(names), width / 2, y + 63, MystrixUiStyle.MUTED)
+                graphics.drawCenteredString(
+                    font, Component.literal(names), width / 2, y + 63,
+                    MystrixUiStyle.withAlpha(MystrixUiStyle.MUTED, enter)
+                )
             }
         }
     }
@@ -152,6 +172,7 @@ object CoreHudElements {
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
             val font = client.font
+            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0x66000000)
             val title = Component.translatable("hud.mystrixcore.window_inactive")
             val hint = Component.translatable("hud.mystrixcore.window_inactive_hint")
             val w = max(font.width(title), font.width(hint)) + 36

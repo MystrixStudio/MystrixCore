@@ -1,6 +1,5 @@
 package com.mystrixcore.server
 
-import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -11,11 +10,10 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import java.util.Collections
+import java.util.UUID
 import java.util.WeakHashMap
 
 object CoreServerState {
-    private val gson = Gson()
-
     private data class State(
         var stage: CoreStage = CoreStage.OPEN,
         var waitingCurrent: Int = 0,
@@ -23,6 +21,7 @@ object CoreServerState {
         var waitingNames: List<String> = emptyList(),
         var waitingVisible: Boolean = true,
         var waitingPlayersLeft: Int = 0,
+        val waitingGroupOverrides: MutableMap<UUID, Boolean> = linkedMapOf(),
         var windowStatusEnabled: Boolean = false,
         val vanished: MutableSet<String> = linkedSetOf(),
         val pvpBiomes: MutableSet<String> = linkedSetOf(),
@@ -56,31 +55,74 @@ object CoreServerState {
 
     @JvmStatic
     fun setStage(server: MinecraftServer, stage: CoreStage) {
-        state(server).stage = stage
+        val s = state(server)
+        s.stage = stage
         broadcast(server, "stage", JsonObject().apply { addProperty("value", stage.name) })
+        if (stage == CoreStage.WAITING) {
+            server.playerList.players.forEach { sendWaiting(it, s) }
+        }
     }
 
     /**
-     * Backwards-compatible waiting API. It resets presentation to visible and derives playersLeft
-     * from max-current; integrations that need custom visibility can call setWaitingPresentation().
+     * Main authoritative Waiting snapshot. Presentation and per-player group membership are kept.
      */
     @JvmStatic
     fun setWaiting(server: MinecraftServer, current: Int, max: Int, names: Collection<String> = emptyList()) {
         val s = state(server)
         s.waitingCurrent = current.coerceAtLeast(0)
         s.waitingMax = max.coerceAtLeast(0)
-        s.waitingNames = names.take(100)
-        s.waitingVisible = true
+        s.waitingNames = names.map { it.take(64) }.take(100)
         s.waitingPlayersLeft = (s.waitingMax - s.waitingCurrent).coerceAtLeast(0)
-        server.playerList.players.forEach { sendWaiting(it, s) }
+        syncWaiting(server, s)
     }
 
+    @JvmStatic
+    fun setWaitingVisible(server: MinecraftServer, visible: Boolean) {
+        val s = state(server)
+        s.waitingVisible = visible
+        syncWaiting(server, s)
+    }
+
+    @JvmStatic
+    fun setWaitingPlayersLeft(server: MinecraftServer, playersLeft: Int) {
+        val s = state(server)
+        s.waitingPlayersLeft = playersLeft.coerceAtLeast(0)
+        syncWaiting(server, s)
+    }
+
+    @JvmStatic
+    fun setWaitingNames(server: MinecraftServer, names: Collection<String>) {
+        val s = state(server)
+        s.waitingNames = names.map { it.take(64) }.take(100)
+        syncWaiting(server, s)
+    }
+
+    /** Compatibility helper for integrations that update visibility and missing-player count together. */
     @JvmStatic
     fun setWaitingPresentation(server: MinecraftServer, visible: Boolean, playersLeft: Int) {
         val s = state(server)
         s.waitingVisible = visible
         s.waitingPlayersLeft = playersLeft.coerceAtLeast(0)
-        server.playerList.players.forEach { sendWaiting(it, s) }
+        syncWaiting(server, s)
+    }
+
+    /**
+     * Eufonia-compatible per-client gate. Players default to true until the server overrides them.
+     */
+    @JvmStatic
+    fun setWaitingGroupPlayer(server: MinecraftServer, players: Collection<ServerPlayer>, groupPlayer: Boolean) {
+        val s = state(server)
+        players.forEach { player ->
+            s.waitingGroupOverrides[player.uuid] = groupPlayer
+            sendWaiting(player, s)
+        }
+    }
+
+    @JvmStatic
+    fun clearWaitingGroupOverrides(server: MinecraftServer) {
+        val s = state(server)
+        s.waitingGroupOverrides.clear()
+        syncWaiting(server, s)
     }
 
     @JvmStatic
@@ -131,7 +173,26 @@ object CoreServerState {
         val s = state(server)
         s.pvpBiomes.clear()
         s.pvpBiomes.addAll(biomes.map { it.toString() })
-        server.playerList.players.forEach { sendPvpBiomes(it, s) }
+        syncPvpBiomes(server, s)
+    }
+
+    @JvmStatic
+    fun addPvpBiome(server: MinecraftServer, biome: ResourceLocation) {
+        val s = state(server)
+        if (s.pvpBiomes.add(biome.toString())) syncPvpBiomes(server, s)
+    }
+
+    @JvmStatic
+    fun removePvpBiome(server: MinecraftServer, biome: ResourceLocation) {
+        val s = state(server)
+        if (s.pvpBiomes.remove(biome.toString())) syncPvpBiomes(server, s)
+    }
+
+    @JvmStatic
+    fun clearPvpBiomes(server: MinecraftServer) {
+        val s = state(server)
+        s.pvpBiomes.clear()
+        syncPvpBiomes(server, s)
     }
 
     @JvmStatic
@@ -146,12 +207,18 @@ object CoreServerState {
         })
     }
 
+    private fun syncWaiting(server: MinecraftServer, s: State) {
+        server.playerList.players.forEach { sendWaiting(it, s) }
+    }
+
     private fun sendWaiting(player: ServerPlayer, s: State) {
         val names = JsonArray().apply { s.waitingNames.forEach { add(it) } }
+        val groupPlayer = s.waitingGroupOverrides[player.uuid] ?: true
         CoreNetworking.send(player, "waiting", JsonObject().apply {
             addProperty("current", s.waitingCurrent)
             addProperty("max", s.waitingMax)
             addProperty("visible", s.waitingVisible)
+            addProperty("groupPlayer", groupPlayer)
             addProperty("playersLeft", s.waitingPlayersLeft)
             add("names", names)
         }.toString())
@@ -167,6 +234,10 @@ object CoreServerState {
         CoreNetworking.send(player, "vanish_snapshot", JsonObject().apply {
             add("uuids", JsonArray().apply { s.vanished.forEach { add(it) } })
         }.toString())
+    }
+
+    private fun syncPvpBiomes(server: MinecraftServer, s: State) {
+        server.playerList.players.forEach { sendPvpBiomes(it, s) }
     }
 
     private fun sendPvpBiomes(player: ServerPlayer, s: State) {

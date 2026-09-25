@@ -10,11 +10,14 @@ object ClientCoreState {
     @Volatile var serverApiVersion: String = ""
 
     @Volatile var stage: CoreStage = CoreStage.OPEN
+    @Volatile var stageChangedAtMs: Long = 0L
     @Volatile var waitingCurrent: Int = 0
     @Volatile var waitingMax: Int = 0
     @Volatile var waitingNames: List<String> = emptyList()
     @Volatile var waitingVisible: Boolean = true
+    @Volatile var waitingGroupPlayer: Boolean = true
     @Volatile var waitingPlayersLeft: Int = 0
+    @Volatile var waitingUpdatedAtMs: Long = 0L
 
     @Volatile var missionTitle: String = ""
     @Volatile var missionTitleStartedAtMs: Long = 0L
@@ -50,11 +53,14 @@ object ClientCoreState {
         serverApiVersion = ""
 
         stage = CoreStage.OPEN
+        stageChangedAtMs = 0L
         waitingCurrent = 0
         waitingMax = 0
         waitingNames = emptyList()
         waitingVisible = true
+        waitingGroupPlayer = true
         waitingPlayersLeft = 0
+        waitingUpdatedAtMs = 0L
 
         missionTitle = ""
         missionTitleStartedAtMs = 0L
