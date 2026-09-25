@@ -1,13 +1,11 @@
 package com.mystrixcore
 
 import com.mystrixcore.api.MystrixCoreApi
-import com.mystrixcore.assets.network.AssetNetwork
 import com.mystrixcore.network.CoreNetworking
 import com.mystrixcore.server.CoreCommands
 import com.mystrixcore.server.CoreDiagnostics
 import com.mystrixcore.server.CoreServerState
 import com.mystrixcore.server.CoreRuntime
-import com.mystrixcore.server.assets.AssetTransferManager
 import com.mystrixcore.timer.TimerModule
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
@@ -27,16 +25,13 @@ object MystrixCore : ModInitializer {
         CoreDiagnostics.register()
 
         CoreNetworking.registerPayloadTypes()
-        AssetNetwork.registerPayloadTypes()
         CoreNetworking.registerServerReceiver()
-        AssetTransferManager.registerServerReceivers()
         CoreRuntime.initialize()
         CoreCommands.register()
         TimerModule.initialize()
 
         ServerPlayConnectionEvents.JOIN.register { handler, _, _ ->
             CoreServerState.syncAllTo(handler.player)
-            AssetTransferManager.syncAutoAssetsTo(handler.player)
         }
         ServerPlayConnectionEvents.DISCONNECT.register { handler, _ ->
             MystrixCoreApi.i18n().clearPlayer(handler.player.uuid)
@@ -47,7 +42,6 @@ object MystrixCore : ModInitializer {
             MystrixCoreApi.bootstrapCoreServices()
             CoreNetworking.resetSessionState()
             MystrixCoreApi.storage().attach(server)
-            MystrixCoreApi.serverRuntimeAssets().attach(server)
             val cfg = MystrixCoreApi.config().reload()
             MystrixCoreApi.i18n().defaultLocale(cfg.defaultLanguage)
             MystrixCoreApi.recovery().setMaxPayloadBytes(cfg.recovery.maxPayloadBytes)
@@ -57,8 +51,6 @@ object MystrixCore : ModInitializer {
 
         ServerLifecycleEvents.SERVER_STOPPED.register { server ->
             CoreServerState.clear(server)
-            AssetTransferManager.clearAll()
-            MystrixCoreApi.serverRuntimeAssets().detach()
             MystrixCoreApi.audit().attach(null)
             MystrixCoreApi.storage().detach()
             CoreNetworking.resetSessionState()
@@ -67,7 +59,7 @@ object MystrixCore : ModInitializer {
         }
 
         LOGGER.info(
-            "MystrixCore initialized: API {} / protocol {} / event-driven shared services ready",
+            "MystrixCore initialized: API {} / protocol {} / MystrixAssets-backed runtime ready",
             MystrixCoreApi.API_VERSION,
             CoreNetworking.PROTOCOL_VERSION
         )

@@ -140,7 +140,8 @@ val generateCoreDistDescriptors by tasks.registering {
                 "minecraft": "~1.21.1",
                 "java": ">=21",
                 "fabric-api": "*",
-                "fabric-language-kotlin": "*"
+                "fabric-language-kotlin": "*",
+                "mystrixassets": ">=1.0.0"
               }
             }
             """.trimIndent()
@@ -166,7 +167,8 @@ val generateCoreDistDescriptors by tasks.registering {
                 "minecraft": "~1.21.1",
                 "java": ">=21",
                 "fabric-api": "*",
-                "fabric-language-kotlin": "*"
+                "fabric-language-kotlin": "*",
+                "mystrixassets": ">=1.0.0"
               }
             }
             """.trimIndent()

@@ -81,7 +81,6 @@ object MystrixCoreApi {
         serviceRegistry.register(LocalizationService::class.java, localizationService)
         serviceRegistry.register(SchedulerService::class.java, schedulerFacade)
         serviceRegistry.register(MystrixNetworkService::class.java, networkFacade)
-        serviceRegistry.register(RuntimeAssetService::class.java, runtimeAssetService)
     }
 
     @JvmStatic fun requireApi(minimum: ApiVersion) {
