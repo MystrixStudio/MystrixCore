@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.minecraft.commands.Commands
 import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.commands.arguments.EntityArgument
+import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 
@@ -128,23 +129,13 @@ object CoreCommands {
                     }))))
         .then(Commands.literal("pvpbiome")
             .then(Commands.literal("add")
-                .then(Commands.argument("id", StringArgumentType.word()).executes { ctx ->
-                    val id = ResourceLocation.tryParse(StringArgumentType.getString(ctx, "id"))
-                    if (id == null) {
-                        ctx.source.sendFailure(Component.literal("§cBiome id inválido."))
-                        return@executes 0
-                    }
-                    CoreServerState.addPvpBiome(ctx.source.server, id)
+                .then(Commands.argument("id", ResourceLocationArgument.id()).executes { ctx ->
+                    CoreServerState.addPvpBiome(ctx.source.server, ResourceLocationArgument.getId(ctx, "id"))
                     1
                 }))
             .then(Commands.literal("remove")
-                .then(Commands.argument("id", StringArgumentType.word()).executes { ctx ->
-                    val id = ResourceLocation.tryParse(StringArgumentType.getString(ctx, "id"))
-                    if (id == null) {
-                        ctx.source.sendFailure(Component.literal("§cBiome id inválido."))
-                        return@executes 0
-                    }
-                    CoreServerState.removePvpBiome(ctx.source.server, id)
+                .then(Commands.argument("id", ResourceLocationArgument.id()).executes { ctx ->
+                    CoreServerState.removePvpBiome(ctx.source.server, ResourceLocationArgument.getId(ctx, "id"))
                     1
                 }))
             .then(Commands.literal("clear").executes { ctx ->
@@ -161,16 +152,23 @@ object CoreCommands {
         .then(Commands.literal("camera")
             .then(Commands.argument("perspective", StringArgumentType.word())
                 .suggests { _, builder -> SharedSuggestionProvider.suggest(listOf("first_person", "third_person_back", "third_person_front", "none"), builder) }
-                .then(Commands.argument("locked", BoolArgumentType.bool()).executes { ctx ->
-                    val perspective = try {
-                        CorePerspective.valueOf(StringArgumentType.getString(ctx, "perspective").uppercase())
-                    } catch (_: IllegalArgumentException) {
-                        ctx.source.sendFailure(Component.literal("§cPerspectiva inválida."))
-                        return@executes 0
+                .then(Commands.argument("locked", BoolArgumentType.bool())
+                    .executes { ctx ->
+                        setCamera(
+                            ctx.source,
+                            StringArgumentType.getString(ctx, "perspective"),
+                            BoolArgumentType.getBool(ctx, "locked"),
+                            ctx.source.server.playerList.players
+                        )
                     }
-                    CoreServerState.setPerspective(ctx.source.playerOrException, perspective, BoolArgumentType.getBool(ctx, "locked"))
-                    1
-                })))
+                    .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
+                        setCamera(
+                            ctx.source,
+                            StringArgumentType.getString(ctx, "perspective"),
+                            BoolArgumentType.getBool(ctx, "locked"),
+                            EntityArgument.getPlayers(ctx, "targets")
+                        )
+                    }))))
         .then(Commands.literal("vanish")
             .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
                 val player = ctx.source.playerOrException
@@ -180,16 +178,16 @@ object CoreCommands {
         .then(Commands.literal("hud")
             .then(Commands.literal("list").executes { ctx -> hudList(ctx.source) })
             .then(Commands.literal("enable")
-                .then(Commands.argument("id", StringArgumentType.word())
+                .then(Commands.argument("id", ResourceLocationArgument.id())
                     .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
                     .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
-                        setHud(ctx.source, StringArgumentType.getString(ctx, "id"), true, EntityArgument.getPlayers(ctx, "targets"))
+                        setHud(ctx.source, ResourceLocationArgument.getId(ctx, "id").toString(), true, EntityArgument.getPlayers(ctx, "targets"))
                     })))
             .then(Commands.literal("disable")
-                .then(Commands.argument("id", StringArgumentType.word())
+                .then(Commands.argument("id", ResourceLocationArgument.id())
                     .suggests { _, builder -> SharedSuggestionProvider.suggest(builtinHudIds, builder) }
                     .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
-                        setHud(ctx.source, StringArgumentType.getString(ctx, "id"), false, EntityArgument.getPlayers(ctx, "targets"))
+                        setHud(ctx.source, ResourceLocationArgument.getId(ctx, "id").toString(), false, EntityArgument.getPlayers(ctx, "targets"))
                     })))
             .then(Commands.literal("reset")
                 .then(Commands.argument("targets", EntityArgument.players()).executes { ctx ->
@@ -241,6 +239,25 @@ object CoreCommands {
         return 1
     }
 
+    private fun setCamera(
+        source: net.minecraft.commands.CommandSourceStack,
+        perspectiveName: String,
+        locked: Boolean,
+        targets: Collection<net.minecraft.server.level.ServerPlayer>
+    ): Int {
+        val perspective = try {
+            CorePerspective.valueOf(perspectiveName.uppercase())
+        } catch (_: IllegalArgumentException) {
+            source.sendFailure(Component.literal("§cPerspectiva inválida. Usa first_person|third_person_back|third_person_front|none."))
+            return 0
+        }
+
+        targets.forEach { CoreServerState.setPerspective(it, perspective, locked) }
+        source.sendSuccess({
+            Component.literal("§aCámara ${perspective.name.lowercase()} locked=$locked para ${targets.size} jugador(es).")
+        }, false)
+        return targets.size
+    }
     private fun hudList(source: net.minecraft.commands.CommandSourceStack): Int {
         source.sendSuccess({ Component.literal("§dHUD controlables por comando: §f${builtinHudIds.joinToString(", ")}") }, false)
         source.sendSuccess({ Component.literal("§8/mystrix hud enable|disable <id> <targets> · /mystrix hud reset <targets>") }, false)
@@ -291,7 +308,6 @@ object CoreCommands {
     private fun help(source: net.minecraft.commands.CommandSourceStack): Int {
         source.sendSuccess({ Component.literal("§dMystrixCore comandos OP") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix status|debug|modules|services|validate|reload") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix asset help §8- runtime PNG backend/chunks") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix stage <closed|maintenance|waiting|open>") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · visible · playersleft · names · group") }, false)

@@ -2,6 +2,6 @@
   "hud.mystrixcore.waiting": "Waiting for players...",
   "hud.mystrixcore.players_left": "%s player(s) remaining",
   "hud.mystrixcore.pvp_zone": "PvP Zone",
-  "hud.mystrixcore.window_inactive": "You are in another window",
-  "hud.mystrixcore.window_inactive_hint": "Return to Minecraft to continue"
+  "hud.mystrixcore.window_inactive": "Window: INACTIVE",
+  "hud.mystrixcore.window_active": "Window: ACTIVE"
 }

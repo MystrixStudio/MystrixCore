@@ -94,22 +94,16 @@ public final class TimerHudRenderer {
 
         Font font = minecraft.font;
         int color = urgencyColor(view);
-        int boxW = Math.max(64, font.width(cachedText) + 22);
-        int x = (graphics.guiWidth() - boxW) / 2;
-
-        MystrixUiStyle.panel(graphics, x, topOffset, boxW, 22, 0);
-        graphics.fill(x, topOffset, x + 3, topOffset + 22, color);
-        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, topOffset + 7, color);
+        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, topOffset, color);
     }
 
     private static int urgencyColor(View view) {
         return switch (view.state) {
-            case PAUSED, STOPWATCH_PAUSED -> MystrixUiStyle.WARNING;
-            case COUNTDOWN_STOPPED, STOPWATCH_STOPPED -> MystrixUiStyle.MUTED;
-            case FINISHED -> MystrixUiStyle.SUCCESS;
+            // Minimal HUD: white by default. Only a running countdown changes dynamically
+            // as it approaches zero.
             case RUNNING -> view.seconds <= 10 ? MystrixUiStyle.ERROR
-                    : view.seconds <= 30 ? MystrixUiStyle.WARNING : MystrixUiStyle.TEXT;
-            default -> MystrixUiStyle.TEXT;
+                    : view.seconds <= 30 ? MystrixUiStyle.WARNING : 0xFFFFFFFF;
+            default -> 0xFFFFFFFF;
         };
     }
 

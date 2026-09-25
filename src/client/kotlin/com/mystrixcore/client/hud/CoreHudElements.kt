@@ -3,15 +3,15 @@ package com.mystrixcore.client.hud
 import com.mystrixcore.api.CoreStage
 import com.mystrixcore.client.api.ClientCoreState
 import com.mystrixcore.client.timer.TimerHudRenderer
-import com.mystrixcore.client.ui.MystrixUiStyle
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
-import kotlin.math.max
-import kotlin.math.sin
 
 object CoreHudElements {
+    private const val WHITE: Int = -1
+
     fun registerAll() {
         MystrixHud.register(WaitingHud)
         MystrixHud.register(TimerHud)
@@ -32,63 +32,42 @@ object CoreHudElements {
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
             val font = client.font
-            val width = graphics.guiWidth()
-            val title = Component.translatable("hud.mystrixcore.waiting").string
+            val center = graphics.guiWidth() / 2
+            var y = 10
+
+            graphics.drawCenteredString(
+                font,
+                Component.translatable("hud.mystrixcore.waiting"),
+                center,
+                y,
+                WHITE
+            )
+            y += 14
+
             val maxPlayers = ClientCoreState.waitingMax.coerceAtLeast(0)
             val current = ClientCoreState.waitingCurrent.coerceAtLeast(0)
-            val playersLeft = ClientCoreState.waitingPlayersLeft.coerceAtLeast(0)
             val count = if (maxPlayers > 0) "$current / $maxPlayers" else current.toString()
-
-            val rawNames = ClientCoreState.waitingNames.joinToString("  •  ")
-            val contentWidth = max(font.width(title), max(font.width(count), font.width(rawNames)))
-            val maxBoxWidth = (width - 24).coerceAtLeast(140)
-            val boxW = max(230, contentWidth + 28).coerceAtMost(maxBoxWidth)
-            val x = (width - boxW) / 2
-            val ageMs = (System.currentTimeMillis() - ClientCoreState.stageChangedAtMs).coerceAtLeast(0L)
-            val enter = if (ClientCoreState.stageChangedAtMs <= 0L) 1f else (ageMs / 220f).coerceIn(0f, 1f)
-            val y = (8 + 8 * enter).toInt()
-            val hasNames = rawNames.isNotBlank()
-            val h = if (hasNames) 78 else 64
-
-            graphics.fill(
-                x - 3, y - 3, x + boxW + 3, y + h + 3,
-                MystrixUiStyle.withAlpha(MystrixUiStyle.ACCENT, 0.10f * enter)
-            )
-            MystrixUiStyle.panelAlpha(graphics, x, y, boxW, h, enter)
-            graphics.fill(x, y, x + boxW, y + 2, MystrixUiStyle.withAlpha(MystrixUiStyle.ACCENT, enter))
-
-            graphics.drawCenteredString(
-                font, Component.literal(title), width / 2, y + 9,
-                MystrixUiStyle.withAlpha(MystrixUiStyle.TEXT, enter)
-            )
-            graphics.drawCenteredString(
-                font, Component.literal("§d$count"), width / 2, y + 23,
-                MystrixUiStyle.withAlpha(MystrixUiStyle.ACCENT, enter)
-            )
+            graphics.drawCenteredString(font, Component.literal(count), center, y, WHITE)
+            y += 14
 
             if (maxPlayers > 0) {
-                MystrixUiStyle.progress(
-                    graphics,
-                    x + 12,
-                    y + 38,
-                    boxW - 24,
-                    4,
-                    current.toDouble() / maxPlayers.toDouble(),
-                    MystrixUiStyle.ACCENT
-                )
-                val left = Component.translatable("hud.mystrixcore.players_left", playersLeft)
+                val playersLeft = ClientCoreState.waitingPlayersLeft.coerceAtLeast(0)
                 graphics.drawCenteredString(
-                    font, left, width / 2, y + 47,
-                    MystrixUiStyle.withAlpha(MystrixUiStyle.MUTED, enter)
+                    font,
+                    Component.translatable("hud.mystrixcore.players_left", playersLeft),
+                    center,
+                    y,
+                    WHITE
                 )
+                y += 14
             }
 
-            if (hasNames) {
-                val names = MystrixUiStyle.ellipsize(font, rawNames, boxW - 24)
-                graphics.drawCenteredString(
-                    font, Component.literal(names), width / 2, y + 63,
-                    MystrixUiStyle.withAlpha(MystrixUiStyle.MUTED, enter)
-                )
+            val names = ClientCoreState.waitingNames.joinToString("  •  ")
+            if (names.isNotBlank()) {
+                for (line in wrap(font, names, (graphics.guiWidth() - 24).coerceAtLeast(80))) {
+                    graphics.drawCenteredString(font, Component.literal(line), center, y, WHITE)
+                    y += 11
+                }
             }
         }
     }
@@ -99,40 +78,31 @@ object CoreHudElements {
         override fun shouldRender(client: Minecraft): Boolean = TimerHudRenderer.isVisible()
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
-            TimerHudRenderer.renderAt(graphics, tickCounter, if (waitingIsVisible()) 102 else 8)
+            TimerHudRenderer.renderAt(graphics, tickCounter, if (waitingIsVisible()) 72 else 10)
         }
     }
 
     private object MissionTitleHud : HudElement {
         override val id = "mystrixcore:mission_title"
         override val priority = 30
-        override fun shouldRender(client: Minecraft) =
-            ClientCoreState.missionTitle.isNotBlank() && ClientCoreState.missionTitleUntilMs > System.currentTimeMillis()
+        override fun shouldRender(client: Minecraft): Boolean =
+            ClientCoreState.missionTitle.isNotBlank() &&
+                ClientCoreState.missionTitleUntilMs > System.currentTimeMillis()
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
-            val now = System.currentTimeMillis()
-            val remaining = (ClientCoreState.missionTitleUntilMs - now).coerceAtLeast(0L)
-            val elapsed = (now - ClientCoreState.missionTitleStartedAtMs).coerceAtLeast(0L)
-            val alpha = minOf(
-                1f,
-                (elapsed / 180f).coerceIn(0f, 1f),
-                (remaining / 350f).coerceIn(0f, 1f)
-            )
-
-            val text = MystrixUiStyle.legacyText(ClientCoreState.missionTitle)
             val font = client.font
-            val w = max(190, font.width(text) + 36).coerceAtMost((graphics.guiWidth() - 24).coerceAtLeast(150))
-            val x = (graphics.guiWidth() - w) / 2
-            val y = graphics.guiHeight() / 3
+            val maxWidth = (graphics.guiWidth() - 40).coerceAtLeast(80)
+            val lines = wrap(font, ClientCoreState.missionTitle, maxWidth)
+            if (lines.isEmpty()) return
 
-            MystrixUiStyle.panelAlpha(graphics, x, y, w, 34, alpha)
-            graphics.drawCenteredString(
-                font,
-                text,
-                graphics.guiWidth() / 2,
-                y + 13,
-                MystrixUiStyle.withAlpha(MystrixUiStyle.TEXT, alpha)
-            )
+            val centerX = graphics.guiWidth() / 2
+            val totalHeight = lines.size * 12
+            var y = (graphics.guiHeight() - totalHeight) / 3
+
+            for (line in lines) {
+                graphics.drawCenteredString(font, Component.literal(line), centerX, y, WHITE)
+                y += 12
+            }
         }
     }
 
@@ -150,40 +120,80 @@ object CoreHudElements {
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
             val text = Component.translatable("hud.mystrixcore.pvp_zone")
-            val font = client.font
-            val boxW = font.width(text) + 30
-            val x = graphics.guiWidth() - boxW - 10
-            val y = 10
-            val pulse = (0.86 + 0.14 * sin((System.currentTimeMillis() % 1200L) / 1200.0 * Math.PI * 2.0)).toFloat()
-            val color = MystrixUiStyle.withAlpha(MystrixUiStyle.ERROR, pulse)
-
-            MystrixUiStyle.panel(graphics, x, y, boxW, 22)
-            graphics.fill(x, y, x + 3, y + 22, color)
-            graphics.drawString(font, Component.literal("⚔"), x + 8, y + 7, color, false)
-            graphics.drawString(font, text, x + 19, y + 7, color, false)
+            val x = graphics.guiWidth() - client.font.width(text) - 6
+            val y = if (ClientCoreState.windowStatusEnabled) 20 else 6
+            graphics.drawString(client.font, text, x, y, WHITE, true)
         }
     }
 
     private object WindowStatusHud : HudElement {
         override val id = "mystrixcore:window_status"
         override val priority = 100
+
         override fun shouldRender(client: Minecraft): Boolean =
-            ClientCoreState.windowStatusEnabled && !client.isWindowActive
+            ClientCoreState.windowStatusEnabled && client.screen == null
 
         override fun render(graphics: GuiGraphics, tickCounter: DeltaTracker, client: Minecraft) {
-            val font = client.font
-            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0x66000000)
-            val title = Component.translatable("hud.mystrixcore.window_inactive")
-            val hint = Component.translatable("hud.mystrixcore.window_inactive_hint")
-            val w = max(font.width(title), font.width(hint)) + 36
-            val boxW = w.coerceAtMost((graphics.guiWidth() - 24).coerceAtLeast(150))
-            val x = (graphics.guiWidth() - boxW) / 2
-            val y = (graphics.guiHeight() - 52) / 2
-
-            MystrixUiStyle.panel(graphics, x, y, boxW, 52)
-            graphics.fill(x, y, x + boxW, y + 2, MystrixUiStyle.WARNING)
-            graphics.drawCenteredString(font, title, graphics.guiWidth() / 2, y + 13, MystrixUiStyle.WARNING)
-            graphics.drawCenteredString(font, hint, graphics.guiWidth() / 2, y + 31, MystrixUiStyle.MUTED)
+            renderWindowStatusOverlay(graphics, client)
         }
+    }
+
+    /**
+     * Public entrypoint used by the screen overlay hook so Window Status remains visible over ESC
+     * and every other vanilla/mod screen.
+     */
+    @JvmStatic
+    fun renderWindowStatusOverlay(graphics: GuiGraphics, client: Minecraft) {
+        if (!ClientCoreState.windowStatusEnabled) return
+
+        val text = if (client.isWindowActive) {
+            Component.translatable("hud.mystrixcore.window_active")
+        } else {
+            Component.translatable("hud.mystrixcore.window_inactive")
+        }
+        val x = graphics.guiWidth() - client.font.width(text) - 6
+        graphics.drawString(client.font, text, x, 6, WHITE, true)
+    }
+
+    private fun wrap(font: Font, text: String, maxWidth: Int): List<String> {
+        if (text.isBlank()) return emptyList()
+
+        val output = ArrayList<String>()
+        for (paragraph in text.replace("\r", "").split("\n")) {
+            if (paragraph.isEmpty()) {
+                output += ""
+                continue
+            }
+
+            val words = paragraph.split(Regex("\\s+"))
+            var line = ""
+            for (word in words) {
+                if (word.isEmpty()) continue
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (font.width(candidate) <= maxWidth) {
+                    line = candidate
+                    continue
+                }
+
+                if (line.isNotEmpty()) {
+                    output += line
+                    line = ""
+                }
+
+                if (font.width(word) <= maxWidth) {
+                    line = word
+                } else {
+                    var rest = word
+                    while (rest.isNotEmpty()) {
+                        val part = font.plainSubstrByWidth(rest, maxWidth)
+                        if (part.isEmpty()) break
+                        output += part
+                        rest = rest.substring(part.length)
+                    }
+                }
+            }
+            if (line.isNotEmpty()) output += line
+        }
+        return output
     }
 }
