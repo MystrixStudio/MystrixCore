@@ -52,7 +52,7 @@ public final class AssetTransferManager {
             context.server().execute(() -> handleAck(player, payload));
         });
 
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> clearPlayer(handler.player.uuid));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> clearPlayer(handler.player.getUUID()));
     }
 
     public static void syncAutoAssetsTo(ServerPlayer player) {
@@ -152,7 +152,7 @@ public final class AssetTransferManager {
 
     private static void handleRequest(ServerPlayer player, AssetPayloads.RequestC2S request) {
         if (player == null) return;
-        TransferKey key = new TransferKey(player.uuid, request.id());
+        TransferKey key = new TransferKey(player.getUUID(), request.id());
         long now = System.nanoTime();
         Long previous = LAST_REQUEST.put(key, now);
         if (previous != null && now - previous < MIN_REQUEST_INTERVAL_NANOS) {
@@ -160,7 +160,7 @@ public final class AssetTransferManager {
             return;
         }
 
-        long activeForPlayer = SESSIONS.keySet().stream().filter(k -> k.player().equals(player.uuid)).count();
+        long activeForPlayer = SESSIONS.keySet().stream().filter(k -> k.player().equals(player.getUUID())).count();
         if (!SESSIONS.containsKey(key) && activeForPlayer >= MAX_ACTIVE_PER_PLAYER) {
             rejectedRequests.incrementAndGet();
             return;
@@ -189,7 +189,7 @@ public final class AssetTransferManager {
     }
 
     private static void handleAck(ServerPlayer player, AssetPayloads.AckC2S ack) {
-        TransferKey key = new TransferKey(player.uuid, ack.id());
+        TransferKey key = new TransferKey(player.getUUID(), ack.id());
         TransferSession session = SESSIONS.get(key);
         if (session == null || !session.record.sha256().equals(ack.sha256())) return;
 
