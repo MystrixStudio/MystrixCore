@@ -17,8 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Renders the active timer as a minimal HUD: only the formatted time is shown.
- * Global and region-scoped timers still share the same renderer so they never overlap.
+ * Renders the active timer. Global and region-scoped timers share the same view so they never
+ * overlap; scoped timers have visual priority while the player belongs to them.
  */
 public final class TimerHudRenderer {
     private static final int TOP_OFFSET = 8;
@@ -72,7 +72,15 @@ public final class TimerHudRenderer {
         invalidateTextCache();
     }
 
+    public static boolean isVisible() {
+        return globalState != TimerSyncPayload.DisplayState.HIDDEN || !scoped.isEmpty();
+    }
+
     public static void render(GuiGraphics graphics, DeltaTracker tickCounter) {
+        renderAt(graphics, tickCounter, TOP_OFFSET);
+    }
+
+    public static void renderAt(GuiGraphics graphics, DeltaTracker tickCounter, int topOffset) {
         View view = activeView();
         if (view.state == TimerSyncPayload.DisplayState.HIDDEN) return;
 
@@ -86,10 +94,12 @@ public final class TimerHudRenderer {
 
         Font font = minecraft.font;
         int color = urgencyColor(view);
+        int boxW = Math.max(64, font.width(cachedText) + 22);
+        int x = (graphics.guiWidth() - boxW) / 2;
 
-        // Deliberately no panel, border, title, mode label or final-state label.
-        // The player sees only the timer value (for example 01:56 or 00:07).
-        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, TOP_OFFSET, color);
+        MystrixUiStyle.panel(graphics, x, topOffset, boxW, 22, 0);
+        graphics.fill(x, topOffset, x + 3, topOffset + 22, color);
+        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, topOffset + 7, color);
     }
 
     private static int urgencyColor(View view) {

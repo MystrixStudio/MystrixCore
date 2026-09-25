@@ -1,4 +1,7 @@
 {
   "hud.mystrixcore.waiting": "Esperando jugadores...",
-  "hud.mystrixcore.pvp_zone": "Zona PvP"
+  "hud.mystrixcore.players_left": "Faltan %s jugador(es)",
+  "hud.mystrixcore.pvp_zone": "Zona PvP",
+  "hud.mystrixcore.window_inactive": "Estás en otra ventana",
+  "hud.mystrixcore.window_inactive_hint": "Vuelve a Minecraft para continuar"
 }

@@ -16,8 +16,10 @@ import net.minecraft.network.chat.Component
 object CoreCommands {
     private val builtinHudIds = listOf(
         "mystrixcore:waiting",
+        "mystrixcore:timer",
         "mystrixcore:mission_title",
-        "mystrixcore:pvp"
+        "mystrixcore:pvp",
+        "mystrixcore:window_status"
     )
 
     fun register() {
@@ -41,6 +43,14 @@ object CoreCommands {
             .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
         .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
         .then(Commands.literal("waiting")
+            .then(Commands.literal("visible")
+                .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
+                    val visible = BoolArgumentType.getBool(ctx, "value")
+                    val server = ctx.source.server
+                    CoreServerState.setWaitingPresentation(server, visible, 0)
+                    ctx.source.sendSuccess({ Component.literal("§aWaiting HUD visible=$visible") }, false)
+                    1
+                }))
             .then(Commands.argument("current", IntegerArgumentType.integer(0))
                 .then(Commands.argument("max", IntegerArgumentType.integer(0)).executes { ctx ->
                     CoreServerState.setWaiting(
@@ -50,6 +60,13 @@ object CoreCommands {
                     )
                     1
                 })))
+        .then(Commands.literal("windowstatus")
+            .then(Commands.argument("enabled", BoolArgumentType.bool()).executes { ctx ->
+                val enabled = BoolArgumentType.getBool(ctx, "enabled")
+                CoreServerState.setWindowStatus(ctx.source.server, enabled)
+                ctx.source.sendSuccess({ Component.literal("§aWindow status HUD -> ${if (enabled) "ON" else "OFF"}") }, false)
+                1
+            }))
         .then(Commands.literal("camera")
             .then(Commands.argument("perspective", StringArgumentType.word())
                 .suggests { _, builder -> SharedSuggestionProvider.suggest(listOf("first_person", "third_person_back", "third_person_front", "none"), builder) }
@@ -184,7 +201,8 @@ object CoreCommands {
         source.sendSuccess({ Component.literal("§dMystrixCore comandos OP") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix status|debug|modules|services|validate|reload") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix network status · /mystrix scheduler status") }, false)
-        source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · camera · vanish") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix waiting <actual> <max> · waiting visible <bool>") }, false)
+        source.sendSuccess({ Component.literal("§f/mystrix windowstatus <bool> · camera · vanish") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix hud list|enable|disable|reset") }, false)
         source.sendSuccess({ Component.literal("§f/mystrix timer help §8- countdown/cronómetro") }, false)
         return 1

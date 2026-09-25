@@ -21,6 +21,9 @@ object CoreServerState {
         var waitingCurrent: Int = 0,
         var waitingMax: Int = 0,
         var waitingNames: List<String> = emptyList(),
+        var waitingVisible: Boolean = true,
+        var waitingPlayersLeft: Int = 0,
+        var windowStatusEnabled: Boolean = false,
         val vanished: MutableSet<String> = linkedSetOf(),
         val pvpBiomes: MutableSet<String> = linkedSetOf(),
         val configs: MutableMap<String, String> = linkedMapOf()
@@ -40,6 +43,7 @@ object CoreServerState {
         val s = state(player.server)
         CoreNetworking.send(player, "stage", JsonObject().apply { addProperty("value", s.stage.name) }.toString())
         sendWaiting(player, s)
+        sendWindowStatus(player, s)
         sendVanishSnapshot(player, s)
         sendPvpBiomes(player, s)
         s.configs.forEach { (namespace, json) ->
@@ -56,13 +60,34 @@ object CoreServerState {
         broadcast(server, "stage", JsonObject().apply { addProperty("value", stage.name) })
     }
 
+    /**
+     * Backwards-compatible waiting API. It resets presentation to visible and derives playersLeft
+     * from max-current; integrations that need custom visibility can call setWaitingPresentation().
+     */
     @JvmStatic
     fun setWaiting(server: MinecraftServer, current: Int, max: Int, names: Collection<String> = emptyList()) {
         val s = state(server)
         s.waitingCurrent = current.coerceAtLeast(0)
         s.waitingMax = max.coerceAtLeast(0)
         s.waitingNames = names.take(100)
+        s.waitingVisible = true
+        s.waitingPlayersLeft = (s.waitingMax - s.waitingCurrent).coerceAtLeast(0)
         server.playerList.players.forEach { sendWaiting(it, s) }
+    }
+
+    @JvmStatic
+    fun setWaitingPresentation(server: MinecraftServer, visible: Boolean, playersLeft: Int) {
+        val s = state(server)
+        s.waitingVisible = visible
+        s.waitingPlayersLeft = playersLeft.coerceAtLeast(0)
+        server.playerList.players.forEach { sendWaiting(it, s) }
+    }
+
+    @JvmStatic
+    fun setWindowStatus(server: MinecraftServer, enabled: Boolean) {
+        val s = state(server)
+        s.windowStatusEnabled = enabled
+        server.playerList.players.forEach { sendWindowStatus(it, s) }
     }
 
     @JvmStatic
@@ -126,7 +151,15 @@ object CoreServerState {
         CoreNetworking.send(player, "waiting", JsonObject().apply {
             addProperty("current", s.waitingCurrent)
             addProperty("max", s.waitingMax)
+            addProperty("visible", s.waitingVisible)
+            addProperty("playersLeft", s.waitingPlayersLeft)
             add("names", names)
+        }.toString())
+    }
+
+    private fun sendWindowStatus(player: ServerPlayer, s: State) {
+        CoreNetworking.send(player, "window_status", JsonObject().apply {
+            addProperty("enabled", s.windowStatusEnabled)
         }.toString())
     }
 

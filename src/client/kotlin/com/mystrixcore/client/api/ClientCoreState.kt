@@ -8,12 +8,19 @@ import java.util.concurrent.ConcurrentHashMap
 object ClientCoreState {
     @Volatile var serverProtocol: Int = -1
     @Volatile var serverApiVersion: String = ""
+
     @Volatile var stage: CoreStage = CoreStage.OPEN
     @Volatile var waitingCurrent: Int = 0
     @Volatile var waitingMax: Int = 0
     @Volatile var waitingNames: List<String> = emptyList()
+    @Volatile var waitingVisible: Boolean = true
+    @Volatile var waitingPlayersLeft: Int = 0
+
     @Volatile var missionTitle: String = ""
+    @Volatile var missionTitleStartedAtMs: Long = 0L
     @Volatile var missionTitleUntilMs: Long = 0L
+
+    @Volatile var windowStatusEnabled: Boolean = false
     @Volatile var lockedPerspective: CorePerspective? = null
 
     @Volatile var lastNetworkAction: String = ""
@@ -41,17 +48,26 @@ object ClientCoreState {
     fun resetAll() {
         serverProtocol = -1
         serverApiVersion = ""
+
         stage = CoreStage.OPEN
         waitingCurrent = 0
         waitingMax = 0
         waitingNames = emptyList()
+        waitingVisible = true
+        waitingPlayersLeft = 0
+
         missionTitle = ""
+        missionTitleStartedAtMs = 0L
         missionTitleUntilMs = 0L
+
+        windowStatusEnabled = false
         lockedPerspective = null
+
         lastNetworkAction = ""
         lastNetworkPacketAtMs = 0L
         networkPacketCount = 0L
         lastNetworkError = ""
+
         vanishedPlayers.clear()
         pvpBiomes.clear()
         syncedConfigs.clear()

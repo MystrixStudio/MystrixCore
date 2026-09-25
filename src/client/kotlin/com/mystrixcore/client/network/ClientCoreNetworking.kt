@@ -77,13 +77,22 @@ object ClientCoreNetworking {
             }
             "mystrixcore:stage" -> ClientCoreState.stage = CoreStage.valueOf(obj["value"].asString)
             "mystrixcore:waiting" -> {
-                ClientCoreState.waitingCurrent = obj["current"].asInt
-                ClientCoreState.waitingMax = obj["max"].asInt
-                ClientCoreState.waitingNames = obj["names"].asJsonArray.map { it.asString }
+                ClientCoreState.waitingCurrent = obj.get("current")?.asInt?.coerceAtLeast(0) ?: 0
+                ClientCoreState.waitingMax = obj.get("max")?.asInt?.coerceAtLeast(0) ?: 0
+                ClientCoreState.waitingNames = obj.getAsJsonArray("names")?.map { it.asString } ?: emptyList()
+                ClientCoreState.waitingVisible = obj.get("visible")?.asBoolean ?: true
+                ClientCoreState.waitingPlayersLeft = obj.get("playersLeft")?.asInt?.coerceAtLeast(0)
+                    ?: (ClientCoreState.waitingMax - ClientCoreState.waitingCurrent).coerceAtLeast(0)
             }
             "mystrixcore:mission_title" -> {
-                ClientCoreState.missionTitle = obj["text"].asString
-                ClientCoreState.missionTitleUntilMs = System.currentTimeMillis() + obj["durationMs"].asLong.coerceAtLeast(0L)
+                val now = System.currentTimeMillis()
+                val duration = obj.get("durationMs")?.asLong?.coerceIn(0L, 300_000L) ?: 4000L
+                ClientCoreState.missionTitle = obj.get("text")?.asString ?: ""
+                ClientCoreState.missionTitleStartedAtMs = now
+                ClientCoreState.missionTitleUntilMs = now + duration
+            }
+            "mystrixcore:window_status" -> {
+                ClientCoreState.windowStatusEnabled = obj.get("enabled")?.asBoolean ?: false
             }
             "mystrixcore:perspective" -> {
                 val perspective = CorePerspective.valueOf(obj["value"].asString)
