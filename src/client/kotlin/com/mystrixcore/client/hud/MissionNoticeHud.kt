@@ -78,17 +78,6 @@ object MissionNoticeHud : HudElement {
         val contentLeft = left + PAD_X
         val titleY = top + PAD_TOP
 
-        // Veil is now used as a subtle title aura, not as a bright underline.
-        val titleAuraWidth = (titleWidth * entry).roundToInt().coerceAtLeast(1)
-        MissionVeilEffect.renderGlow(
-            graphics,
-            contentLeft,
-            titleY - 1,
-            titleAuraWidth,
-            titleColorRgb,
-            0.18f * entry
-        )
-
         var titleX = contentLeft
         if (icon != null) {
             graphics.blit(
@@ -110,6 +99,13 @@ object MissionNoticeHud : HudElement {
 
         val boldTitle = Component.literal(titleText)
         val boldColor = argb(titleAlpha, titleColorRgb)
+
+        // Soft text-only aura. No quad/bar/background is drawn behind the title.
+        val glowColor = argb((42f * entry).roundToInt().coerceIn(0, 42), titleColorRgb)
+        graphics.drawString(font, boldTitle, titleX - 1, titleY, glowColor, false)
+        graphics.drawString(font, boldTitle, titleX + 2, titleY, glowColor, false)
+        graphics.drawString(font, boldTitle, titleX, titleY - 1, glowColor, false)
+        graphics.drawString(font, boldTitle, titleX, titleY + 1, glowColor, false)
 
         // Vanilla font, fake-bold: second pass shifted 1 px to the right.
         graphics.drawString(
