@@ -1,6 +1,5 @@
 package com.mystrixcore.client.timer;
 
-import com.mystrixcore.client.ui.MystrixUiStyle;
 import com.mystrixcore.timer.network.ScopedTimerSyncPayload;
 import com.mystrixcore.timer.network.TimerSyncPayload;
 import com.mystrixcore.timer.registry.TimerSounds;
@@ -93,18 +92,7 @@ public final class TimerHudRenderer {
         }
 
         Font font = minecraft.font;
-        int color = urgencyColor(view);
-        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, topOffset, color);
-    }
-
-    private static int urgencyColor(View view) {
-        return switch (view.state) {
-            // Minimal HUD: white by default. Only a running countdown changes dynamically
-            // as it approaches zero.
-            case RUNNING -> view.seconds <= 10 ? MystrixUiStyle.ERROR
-                    : view.seconds <= 30 ? MystrixUiStyle.WARNING : 0xFFFFFFFF;
-            default -> 0xFFFFFFFF;
-        };
+        graphics.drawCenteredString(font, cachedText, graphics.guiWidth() / 2, topOffset, 0xFFFFFFFF);
     }
 
     private static View activeView() {
