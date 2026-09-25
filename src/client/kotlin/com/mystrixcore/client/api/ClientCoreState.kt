@@ -19,22 +19,17 @@ object ClientCoreState {
     @Volatile var waitingPlayersLeft: Int = 0
     @Volatile var waitingUpdatedAtMs: Long = 0L
 
-    // Legacy transient mission title
     @Volatile var missionTitle: String = ""
     @Volatile var missionTitleStartedAtMs: Long = 0L
     @Volatile var missionTitleUntilMs: Long = 0L
 
-    // Persistent/dynamic mission notification controlled by the server
-    @Volatile var missionNoticeEnabled: Boolean = true
-    @Volatile var missionNoticeVisible: Boolean = false
-    @Volatile var missionNoticeLocalVisible: Boolean = true
-    @Volatile var missionNoticeAnimated: Boolean = true
+    @Volatile var missionNoticeEnabled: Boolean = false
     @Volatile var missionNoticeTitle: String = ""
     @Volatile var missionNoticeDescription: String = ""
-    @Volatile var missionNoticeColor: Int = 0xFFFFFF
+    @Volatile var missionNoticeColorRgb: Int = 0x00FF66
     @Volatile var missionNoticeIcon: String = ""
-    @Volatile var missionNoticeStartedAtMs: Long = 0L
-    @Volatile var missionNoticeRevision: Long = 0L
+    @Volatile var missionNoticeUpdatedAtMs: Long = 0L
+    @Volatile var missionNoticeLocalHidden: Boolean = false
 
     @Volatile var windowStatusEnabled: Boolean = false
     @Volatile var lockedPerspective: CorePerspective? = null
@@ -79,16 +74,13 @@ object ClientCoreState {
         missionTitleStartedAtMs = 0L
         missionTitleUntilMs = 0L
 
-        missionNoticeEnabled = true
-        missionNoticeVisible = false
-        missionNoticeLocalVisible = true
-        missionNoticeAnimated = true
+        missionNoticeEnabled = false
         missionNoticeTitle = ""
         missionNoticeDescription = ""
-        missionNoticeColor = 0xFFFFFF
+        missionNoticeColorRgb = 0x00FF66
         missionNoticeIcon = ""
-        missionNoticeStartedAtMs = 0L
-        missionNoticeRevision = 0L
+        missionNoticeUpdatedAtMs = 0L
+        missionNoticeLocalHidden = false
 
         windowStatusEnabled = false
         lockedPerspective = null

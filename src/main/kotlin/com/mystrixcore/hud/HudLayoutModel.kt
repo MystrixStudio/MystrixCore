@@ -10,16 +10,18 @@ object HudLayoutModel {
     const val WAITING = "mystrixcore:waiting"
     const val TIMER = "mystrixcore:timer"
     const val MISSION = "mystrixcore:mission_title"
+    const val MISSION_NOTICE = "mystrixcore:mission_notice"
     const val PVP = "mystrixcore:pvp"
     const val WINDOW = "mystrixcore:window_status"
 
     @JvmField
-    val IDS: List<String> = listOf(WAITING, TIMER, MISSION, PVP, WINDOW)
+    val IDS: List<String> = listOf(WAITING, TIMER, MISSION, MISSION_NOTICE, PVP, WINDOW)
 
     private val defaults = linkedMapOf(
         WAITING to HudPlacement(0.50, 0.03),
         TIMER to HudPlacement(0.50, 0.14),
         MISSION to HudPlacement(0.50, 0.33),
+        MISSION_NOTICE to HudPlacement(0.17, 0.07),
         PVP to HudPlacement(0.90, 0.08),
         WINDOW to HudPlacement(0.88, 0.03)
     )

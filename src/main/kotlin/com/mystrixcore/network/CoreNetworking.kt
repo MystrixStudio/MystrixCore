@@ -26,7 +26,7 @@ import java.util.function.BiConsumer
  * or networking tick is installed.
  */
 object CoreNetworking {
-    const val PROTOCOL_VERSION: Int = 2
+    const val PROTOCOL_VERSION: Int = 3
 
     private data class HandlerRegistration(
         val options: C2SHandlerOptions,

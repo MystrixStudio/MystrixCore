@@ -95,7 +95,8 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
 
         drawWaitingPreview(graphics)
         drawMultiline(graphics, HudLayoutModel.TIMER, listOf("15:22"))
-        drawMissionPreview(graphics)
+        drawMultiline(graphics, HudLayoutModel.MISSION, listOf("ESCAPA DE LA NAVE"))
+        drawMissionNoticePreview(graphics)
         drawMultiline(graphics, HudLayoutModel.PVP, listOf("Zona PvP"))
         drawMultiline(graphics, HudLayoutModel.WINDOW, listOf("Ventana: ACTIVA"))
 
@@ -111,43 +112,59 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
     }
 
     private fun drawWaitingPreview(graphics: GuiGraphics) {
-        // The real waiting.png is fullscreen and fixed; only this text block is movable.
-        drawMultiline(
-            graphics,
-            HudLayoutModel.WAITING,
-            listOf(
-                "Esperando jugadores...",
-                "3 / 10",
-                "Faltan 7 jugador(es)",
-                "GretoNow  •  WolfyVT  •  LordConix"
-            )
-        )
-    }
-
-    private fun drawMissionPreview(graphics: GuiGraphics) {
-        val client = minecraft ?: return
-        val id = HudLayoutModel.MISSION
+        val font = minecraft?.font ?: return
+        val id = HudLayoutModel.WAITING
         val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
-        val centerX = (point.x * width).roundToInt().coerceIn(80, (width - 80).coerceAtLeast(80))
-        val topY = (point.y * height).roundToInt().coerceIn(4, (height - 80).coerceAtLeast(4))
+        val centerX = (point.x * width).roundToInt().coerceIn(70, (width - 70).coerceAtLeast(70))
+        val topY = (point.y * height).roundToInt().coerceIn(12, (height - 58).coerceAtLeast(12))
 
-        MissionNoticeRenderer.renderPreview(graphics, client, centerX, topY)
-
-        val halfW = (310 / 2).coerceAtMost(width / 2)
-        previewRects[id] = PreviewRect(
-            (centerX - halfW).coerceAtLeast(0),
-            topY,
-            (centerX + halfW).coerceAtMost(width),
-            (topY + 82).coerceAtMost(height)
+        val lines = listOf(
+            "Esperando jugadores...",
+            "3 / 10",
+            "Faltan 7 jugador(es)",
+            "GretoNow  •  WolfyVT  •  LordConix"
         )
+        val widest = lines.maxOf { font.width(it) }
+        lines.forEachIndexed { index, line ->
+            graphics.drawCenteredString(font, Component.literal(line), centerX, topY + index * 11, 0xFFFFFFFF.toInt())
+        }
 
+        val left = (centerX - widest / 2 - 5).coerceAtLeast(0)
+        val right = (centerX + widest / 2 + 5).coerceAtMost(width)
         graphics.drawString(
-            client.font,
-            Component.literal("Mission"),
-            (centerX - halfW + 2).coerceAtLeast(0),
+            font,
+            Component.literal("Waiting · fondo fullscreen fijo"),
+            left,
             (topY - 10).coerceAtLeast(0),
             0xFFB0B0B0.toInt(),
             true
+        )
+        previewRects[id] = PreviewRect(left, topY - 2, right, (topY + 48).coerceAtMost(height))
+    }
+
+    private fun drawMissionNoticePreview(graphics: GuiGraphics) {
+        val font = minecraft?.font ?: return
+        val id = HudLayoutModel.MISSION_NOTICE
+        val point = draft[id] ?: HudLayoutModel.defaults().getValue(id)
+        val centerX = (point.x * width).roundToInt().coerceIn(80, (width - 80).coerceAtLeast(80))
+        val topY = (point.y * height).roundToInt().coerceIn(12, (height - 48).coerceAtLeast(12))
+
+        val title = "● Notificación"
+        val description = "¡Sigan a Eón y diríjanse al Punto de Reunión!"
+        val hint = "[O] para ocultar aviso"
+        val color = 0xFF00FF66.toInt()
+        val blockWidth = maxOf(font.width(title), font.width(description), font.width(hint))
+        val left = (centerX - blockWidth / 2).coerceAtLeast(0)
+
+        graphics.drawString(font, Component.literal(title), left, topY, color, true)
+        graphics.drawString(font, Component.literal(description), left, topY + 13, color, true)
+        graphics.drawString(font, Component.literal(hint), left, topY + 31, 0xFFB8B8B8.toInt(), true)
+
+        previewRects[id] = PreviewRect(
+            left - 4,
+            topY - 3,
+            (left + blockWidth + 4).coerceAtMost(width),
+            (topY + 43).coerceAtMost(height)
         )
     }
 
@@ -296,6 +313,7 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         HudLayoutModel.WAITING -> "Waiting"
         HudLayoutModel.TIMER -> "Timer"
         HudLayoutModel.MISSION -> "Mission Title"
+        HudLayoutModel.MISSION_NOTICE -> "Mission Notice"
         HudLayoutModel.PVP -> "PvP"
         HudLayoutModel.WINDOW -> "Window Status"
         else -> id

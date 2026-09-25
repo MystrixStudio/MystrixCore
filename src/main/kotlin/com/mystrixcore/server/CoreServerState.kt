@@ -24,16 +24,12 @@ object CoreServerState {
         var waitingPlayersLeft: Int = 0,
         val waitingGroupOverrides: MutableMap<UUID, Boolean> = linkedMapOf(),
         var windowStatusEnabled: Boolean = false,
-
-        var missionNoticeEnabled: Boolean = true,
-        var missionNoticeVisible: Boolean = false,
-        var missionNoticeAnimated: Boolean = true,
+        var missionNoticeEnabled: Boolean = false,
         var missionNoticeTitle: String = "",
         var missionNoticeDescription: String = "",
-        var missionNoticeColor: Int = 0xFFFFFF,
+        var missionNoticeColorRgb: Int = 0x00FF66,
         var missionNoticeIcon: String = "",
-        var missionNoticeRevision: Long = 0L,
-
+        var missionNoticeUpdatedAtMs: Long = 0L,
         val vanished: MutableSet<String> = linkedSetOf(),
         val pvpBiomes: MutableSet<String> = linkedSetOf(),
         val hudEnabled: MutableMap<String, Boolean> = HudLayoutModel.IDS.associateWith { true }.toMutableMap(),
@@ -65,16 +61,6 @@ object CoreServerState {
                 addProperty("json", json)
             }.toString())
         }
-    }
-
-    @JvmStatic
-    fun currentStage(server: MinecraftServer): CoreStage = state(server).stage
-
-    @JvmStatic
-    fun missionStatus(server: MinecraftServer): String {
-        val s = state(server)
-        val color = "#%06X".format(s.missionNoticeColor and 0xFFFFFF)
-        return "enabled=${s.missionNoticeEnabled} visible=${s.missionNoticeVisible} animated=${s.missionNoticeAnimated} color=$color title='${s.missionNoticeTitle}' icon='${s.missionNoticeIcon}'"
     }
 
     @JvmStatic
@@ -177,26 +163,18 @@ object CoreServerState {
     @JvmStatic
     fun setMissionNotice(
         server: MinecraftServer,
-        color: Int,
         title: String,
         description: String,
-        icon: ResourceLocation? = null
+        colorRgb: Int,
+        icon: ResourceLocation
     ) {
         val s = state(server)
-        s.missionNoticeColor = color and 0xFFFFFF
-        s.missionNoticeTitle = title.take(160)
-        s.missionNoticeDescription = description.take(1000)
-        s.missionNoticeIcon = icon?.toString() ?: ""
-        s.missionNoticeVisible = true
-        s.missionNoticeRevision++
-        syncMissionNotice(server, s)
-    }
-
-    @JvmStatic
-    fun setMissionNoticeVisible(server: MinecraftServer, visible: Boolean) {
-        val s = state(server)
-        s.missionNoticeVisible = visible
-        if (visible) s.missionNoticeRevision++
+        s.missionNoticeEnabled = true
+        s.missionNoticeTitle = title.take(128)
+        s.missionNoticeDescription = description.take(1024)
+        s.missionNoticeColorRgb = colorRgb and 0xFFFFFF
+        s.missionNoticeIcon = icon.toString()
+        s.missionNoticeUpdatedAtMs = System.currentTimeMillis()
         syncMissionNotice(server, s)
     }
 
@@ -204,26 +182,29 @@ object CoreServerState {
     fun setMissionNoticeEnabled(server: MinecraftServer, enabled: Boolean) {
         val s = state(server)
         s.missionNoticeEnabled = enabled
-        syncMissionNotice(server, s)
-    }
-
-    @JvmStatic
-    fun setMissionNoticeAnimated(server: MinecraftServer, animated: Boolean) {
-        val s = state(server)
-        s.missionNoticeAnimated = animated
+        if (enabled) s.missionNoticeUpdatedAtMs = System.currentTimeMillis()
         syncMissionNotice(server, s)
     }
 
     @JvmStatic
     fun clearMissionNotice(server: MinecraftServer) {
         val s = state(server)
-        s.missionNoticeVisible = false
+        s.missionNoticeEnabled = false
         s.missionNoticeTitle = ""
         s.missionNoticeDescription = ""
         s.missionNoticeIcon = ""
+        s.missionNoticeUpdatedAtMs = System.currentTimeMillis()
         syncMissionNotice(server, s)
     }
 
+    @JvmStatic
+    fun missionNoticeStatus(server: MinecraftServer): String {
+        val s = state(server)
+        val color = "%06X".format(s.missionNoticeColorRgb and 0xFFFFFF)
+        val icon = s.missionNoticeIcon.ifBlank { "none" }
+        val title = s.missionNoticeTitle.ifBlank { "(vacío)" }
+        return "enabled=${s.missionNoticeEnabled} color=#$color icon=$icon title=$title"
+    }
     @JvmStatic
     fun setPerspective(player: ServerPlayer, perspective: CorePerspective, locked: Boolean) {
         CoreNetworking.send(player, "perspective", JsonObject().apply {
@@ -336,16 +317,13 @@ object CoreServerState {
     private fun sendMissionNotice(player: ServerPlayer, s: State) {
         CoreNetworking.send(player, "mission_notice", JsonObject().apply {
             addProperty("enabled", s.missionNoticeEnabled)
-            addProperty("visible", s.missionNoticeVisible)
-            addProperty("animated", s.missionNoticeAnimated)
             addProperty("title", s.missionNoticeTitle)
             addProperty("description", s.missionNoticeDescription)
-            addProperty("color", s.missionNoticeColor and 0xFFFFFF)
+            addProperty("color", s.missionNoticeColorRgb)
             addProperty("icon", s.missionNoticeIcon)
-            addProperty("revision", s.missionNoticeRevision)
+            addProperty("updatedAt", s.missionNoticeUpdatedAtMs)
         }.toString())
     }
-
     private fun sendWindowStatus(player: ServerPlayer, s: State) {
         CoreNetworking.send(player, "window_status", JsonObject().apply {
             addProperty("enabled", s.windowStatusEnabled)

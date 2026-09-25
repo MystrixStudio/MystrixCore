@@ -5,13 +5,12 @@ import com.mystrixcore.client.api.ClientCoreState
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
 import net.minecraft.client.KeyMapping
-import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 
 object MissionNoticeController {
-    private val toggleKey = KeyBindingHelper.registerKeyBinding(
+    private val toggleKey: KeyMapping = KeyBindingHelper.registerKeyBinding(
         KeyMapping(
-            "key.mystrixcore.toggle_mission",
+            "key.mystrixcore.mission_notice_toggle",
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_O,
             "key.categories.mystrixcore"
@@ -21,15 +20,15 @@ object MissionNoticeController {
     @JvmStatic
     fun initialize() {
         ClientTickEvents.END_CLIENT_TICK.register { client ->
+            if (client.screen != null) return@register
             while (toggleKey.consumeClick()) {
-                ClientCoreState.missionNoticeLocalVisible = !ClientCoreState.missionNoticeLocalVisible
-                val message = if (ClientCoreState.missionNoticeLocalVisible) {
-                    Component.translatable("hud.mystrixcore.mission_shown")
-                } else {
-                    Component.translatable("hud.mystrixcore.mission_hidden")
-                }
-                client.player?.displayClientMessage(message, true)
+                if (!ClientCoreState.missionNoticeEnabled) continue
+                if (ClientCoreState.missionNoticeTitle.isBlank() && ClientCoreState.missionNoticeDescription.isBlank()) continue
+                ClientCoreState.missionNoticeLocalHidden = !ClientCoreState.missionNoticeLocalHidden
             }
         }
     }
+
+    @JvmStatic
+    fun isHidden(): Boolean = ClientCoreState.missionNoticeLocalHidden
 }

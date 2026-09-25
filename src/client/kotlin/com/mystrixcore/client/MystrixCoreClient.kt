@@ -5,6 +5,7 @@ import com.mystrixcore.client.cinematic.CinematicController
 import com.mystrixcore.client.hud.CoreHudElements
 import com.mystrixcore.client.hud.MystrixHud
 import com.mystrixcore.client.hud.MissionNoticeController
+import com.mystrixcore.client.hud.WaitingTextureSupport
 import com.mystrixcore.client.hud.ClientHudLayout
 import com.mystrixcore.client.network.ClientCoreNetworking
 import com.mystrixcore.client.timer.TimerClientModule
@@ -33,6 +34,7 @@ object MystrixCoreClient : ClientModInitializer {
             ClientCoreState.resetAll()
             ClientHudLayout.reset()
             MystrixHud.resetSessionFaults()
+            WaitingTextureSupport.invalidate()
             CinematicController.stop()
         }
     }
