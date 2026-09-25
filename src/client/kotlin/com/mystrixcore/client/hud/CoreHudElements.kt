@@ -9,12 +9,10 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import kotlin.math.max
 
 object CoreHudElements {
     private const val WHITE: Int = -1
-    private val WAITING_TEXTURE = ResourceLocation.fromNamespaceAndPath("mystrix", "textures/gui/waiting.png")
     private const val WAITING_DRAW_W = 270
     private const val WAITING_DRAW_H = 84
 
@@ -54,14 +52,11 @@ object CoreHudElements {
             // assets/mystrix/textures/gui/waiting.png
             // Passing the draw dimensions as the virtual texture size maps the complete PNG (0..1 UV),
             // so the source PNG may use any physical resolution.
-            graphics.blit(
-                WAITING_TEXTURE,
+            WaitingTextureSupport.blit(
+                graphics,
+                client,
                 left,
                 topY,
-                0f,
-                0f,
-                WAITING_DRAW_W,
-                WAITING_DRAW_H,
                 WAITING_DRAW_W,
                 WAITING_DRAW_H
             )

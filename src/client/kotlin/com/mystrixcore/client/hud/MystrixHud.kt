@@ -31,7 +31,7 @@ object MystrixHud {
 
         HudRenderCallback.EVENT.register(HudRenderCallback { graphics, tickCounter ->
             val client = net.minecraft.client.Minecraft.getInstance()
-            if (client.options.hideGui) return@HudRenderCallback
+            if (client.options.hideGui || client.screen is HudLayoutEditorScreen) return@HudRenderCallback
 
             // Immutable snapshot: no sorting/copying allocations in the render hot path.
             for (slot in slots) {

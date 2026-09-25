@@ -15,12 +15,10 @@ import io.wispforest.owo.ui.core.Sizing
 import io.wispforest.owo.ui.core.Surface
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import org.lwjgl.glfw.GLFW
 import kotlin.math.roundToInt
 
 class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystrix HUD Layout")) {
-    private val waitingTexture = ResourceLocation.fromNamespaceAndPath("mystrix", "textures/gui/waiting.png")
     private val waitingDrawW = 270
     private val waitingDrawH = 84
     private val draft = ClientHudLayout.snapshot()
@@ -31,13 +29,18 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
     private var dragOffsetX = 0.0
     private var dragOffsetY = 0.0
     private var selectedLabel: LabelComponent? = null
+    private var controlsPanel: FlowLayout? = null
+    private var panelDragging = false
+    private var panelDragOffsetX = 0.0
+    private var panelDragOffsetY = 0.0
 
     override fun createAdapter(): OwoUIAdapter<FlowLayout> =
         OwoUIAdapter.create(this, Containers::verticalFlow)
 
     override fun build(rootComponent: FlowLayout) {
         val controls = Containers.verticalFlow(Sizing.fixed(205), Sizing.content())
-        controls.positioning(Positioning.absolute(8, 8))
+        controlsPanel = controls
+        controls.positioning(Positioning.absolute(panelX, panelY))
         controls.padding(Insets.of(9))
         controls.gap(5)
         controls.surface(Surface.panelWithInset(6))
@@ -118,17 +121,24 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         val topY = (point.y * height).roundToInt().coerceIn(2, (height - waitingDrawH - 20).coerceAtLeast(2))
         val left = centerX - half
 
-        graphics.blit(
-            waitingTexture,
+        val client = minecraft ?: return
+        val textureVisible = WaitingTextureSupport.blit(
+            graphics,
+            client,
             left,
             topY,
-            0f,
-            0f,
-            waitingDrawW,
-            waitingDrawH,
             waitingDrawW,
             waitingDrawH
         )
+        if (!textureVisible) {
+            graphics.drawCenteredString(
+                font,
+                Component.literal("waiting.png no cargado"),
+                centerX,
+                topY + waitingDrawH / 2 - 4,
+                0xFFFFFFFF.toInt()
+            )
+        }
 
         var y = topY + 10
         graphics.drawCenteredString(font, Component.literal("Esperando jugadores..."), centerX, y, 0xFFFFFFFF.toInt())
@@ -183,6 +193,13 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
     }
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isPanelHeader(mouseX, mouseY)) {
+            panelDragging = true
+            panelDragOffsetX = mouseX - panelX
+            panelDragOffsetY = mouseY - panelY
+            return true
+        }
+
         if (super.mouseClicked(mouseX, mouseY, button)) return true
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false
 
@@ -204,6 +221,15 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         dragX: Double,
         dragY: Double
     ): Boolean {
+        if (panelDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            panelX = (mouseX - panelDragOffsetX).roundToInt()
+                .coerceIn(0, (width - 205).coerceAtLeast(0))
+            panelY = (mouseY - panelDragOffsetY).roundToInt()
+                .coerceIn(0, (height - 40).coerceAtLeast(0))
+            controlsPanel?.positioning(Positioning.absolute(panelX, panelY))
+            return true
+        }
+
         val id = selectedId
         if (dragging && id != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             updateDraftPoint(id, mouseX - dragOffsetX, mouseY - dragOffsetY)
@@ -213,6 +239,10 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && panelDragging) {
+            panelDragging = false
+            return true
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && dragging) {
             dragging = false
             return true
@@ -249,6 +279,10 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
 
     override fun isPauseScreen(): Boolean = false
 
+    private fun isPanelHeader(mouseX: Double, mouseY: Double): Boolean =
+        mouseX >= panelX && mouseX <= panelX + 205 &&
+            mouseY >= panelY && mouseY <= panelY + 24
+
     private fun updateDraftPoint(id: String, pixelX: Double, pixelY: Double) {
         val x = (pixelX / width.coerceAtLeast(1)).coerceIn(0.0, 1.0)
         val y = (pixelY / height.coerceAtLeast(1)).coerceIn(0.0, 1.0)
@@ -282,5 +316,10 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
 
     private data class PreviewRect(val left: Int, val top: Int, val right: Int, val bottom: Int) {
         fun contains(x: Double, y: Double): Boolean = x >= left && x <= right && y >= top && y <= bottom
+    }
+
+    companion object {
+        private var panelX: Int = 8
+        private var panelY: Int = 8
     }
 }
