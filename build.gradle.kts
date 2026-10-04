@@ -48,6 +48,7 @@ dependencies {
 	modImplementation("net.fabricmc.fabric-api:fabric-api:${providers.gradleProperty("fabric_api_version").get()}")
     modImplementation("net.fabricmc:fabric-language-kotlin:${providers.gradleProperty("fabric_kotlin_version").get()}")
     modImplementation("io.wispforest:owo-lib:${providers.gradleProperty("owo_version").get()}")
+    include("io.wispforest:owo-lib:${providers.gradleProperty("owo_version").get()}")
 }
 
 tasks.processResources {
@@ -118,6 +119,7 @@ val generateCoreDistDescriptors by tasks.registering {
     outputs.files(coreServerDescriptor, coreClientDescriptor)
     doLast {
         val versionString = project.version.toString()
+        val owoVersion = providers.gradleProperty("owo_version").get()
         val serverFile = coreServerDescriptor.get().asFile
         val clientFile = coreClientDescriptor.get().asFile
         serverFile.parentFile.mkdirs()
@@ -138,11 +140,13 @@ val generateCoreDistDescriptors by tasks.registering {
                 "main": [{ "value": "com.mystrixcore.MystrixCore", "adapter": "kotlin" }]
               },
               "depends": {
-                "fabricloader": ">=0.19.5",
+                "fabricloader": ">=0.19.3",
                 "minecraft": "~1.21.1",
                 "java": ">=21",
                 "fabric-api": "*",
-                "fabric-language-kotlin": "*",
+                "fabric-language-kotlin": "*"
+              },
+              "suggests": {
                 "mystrixassets": ">=1.0.0"
               }
             }
@@ -165,15 +169,20 @@ val generateCoreDistDescriptors by tasks.registering {
               },
               "mixins": [{ "config": "mystrixcore.client.mixins.json", "environment": "client" }],
               "depends": {
-                "fabricloader": ">=0.19.5",
+                "fabricloader": ">=0.19.3",
                 "minecraft": "~1.21.1",
                 "java": ">=21",
                 "fabric-api": "*",
                 "fabric-language-kotlin": "*",
+                "owo": ">=0.12.15"
+              },
+              "suggests": {
                 "mystrixassets": ">=1.0.0",
-                "owo": ">=0.12.15.4",
-                "veil": ">=4.5.0"
-              }
+                "veil": ">=4.1.4"
+              },
+              "jars": [
+                { "file": "META-INF/jars/owo-lib-$owoVersion.jar" }
+              ]
             }
             """.trimIndent()
         )
@@ -195,6 +204,7 @@ val serverJar by tasks.registering(Jar::class) {
         exclude("com/mystrixcore/client/**")
         exclude("mystrixcore.client.mixins.json")
         exclude("assets/**")
+        exclude("META-INF/jars/**")
     }
     from(coreServerDescriptor) { into("") }
 }
@@ -234,6 +244,21 @@ val verifyCoreArtifacts by tasks.registering {
         }
         check(clientEntries.any { it.endsWith("MystrixCoreClient.class") }) {
             "MystrixCore client artifact is missing its client entrypoint"
+        }
+        check(clientEntries.any { it.endsWith("HudLayoutEditorScreen.class") }) {
+            "MystrixCore client artifact is missing HUD editor"
+        }
+        check(clientEntries.any { it.endsWith("MissionNoticeHud.class") }) {
+            "MystrixCore client artifact is missing Mission Notice widget"
+        }
+        check(clientEntries.any { it.endsWith("MinecraftControlPolicyClient.class") }) {
+            "MystrixCore client artifact is missing Minecraft control policy"
+        }
+        check(clientEntries.any { it.startsWith("META-INF/jars/") && it.contains("owo-lib") }) {
+            "MystrixCore client artifact is missing bundled owo-lib"
+        }
+        check(serverEntries.none { it.startsWith("META-INF/jars/") }) {
+            "MystrixCore server artifact must not bundle client libraries"
         }
         check(textEntry(server, "fabric.mod.json").contains("\"environment\": \"server\"")) {
             "MystrixCore server descriptor environment mismatch"
