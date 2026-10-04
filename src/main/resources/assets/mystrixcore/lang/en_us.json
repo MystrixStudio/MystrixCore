@@ -1,4 +1,7 @@
 {
   "hud.mystrixcore.waiting": "Waiting for players...",
-  "hud.mystrixcore.pvp_zone": "PvP Zone"
+  "hud.mystrixcore.pvp_zone": "PvP Zone",
+  "hud.mystrixcore.mission_notice_hide_hint": "[Press O] to hide notice",
+  "key.mystrixcore.mission_notice_toggle": "Show/hide mission notice",
+  "key.categories.mystrixcore": "MystrixCore"
 }
