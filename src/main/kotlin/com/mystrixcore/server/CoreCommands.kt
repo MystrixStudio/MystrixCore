@@ -7,7 +7,10 @@ import com.mystrixcore.api.CorePerspective
 import com.mystrixcore.api.MystrixCoreApi
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.minecraft.commands.Commands
+import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.commands.arguments.EntityArgument
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 
 object CoreCommands {
     fun register() {
@@ -44,6 +47,8 @@ object CoreCommands {
                             )
                             1
                         })))
+                .then(missionTitleCommand())
+                .then(missionCommand())
                 .then(Commands.literal("camera")
                     .then(Commands.argument("perspective", StringArgumentType.word())
                         .then(Commands.argument("locked", BoolArgumentType.bool()).executes { ctx ->
@@ -85,8 +90,111 @@ object CoreCommands {
                 })
                 .then(Commands.literal("validate").executes { ctx -> runDiagnostics(ctx.source, false) }
                     .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
-                .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) }))
+                .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
+                .then(missionTitleCommand())
+                .then(missionCommand()))
         }
+    }
+
+    private fun missionTitleCommand() = Commands.literal("missiontitle")
+        .then(Commands.argument("targets", EntityArgument.players())
+            .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 300))
+                .then(Commands.argument("text", StringArgumentType.greedyString()).executes { ctx ->
+                    val targets = EntityArgument.getPlayers(ctx, "targets")
+                    val durationMs = IntegerArgumentType.getInteger(ctx, "seconds") * 1000L
+                    val text = StringArgumentType.getString(ctx, "text")
+                    targets.forEach { CoreServerState.showMissionTitle(it, text, durationMs) }
+                    ctx.source.sendSuccess({
+                        Component.literal("§aMission title enviado a ${targets.size} jugador(es).")
+                    }, false)
+                    targets.size
+                })))
+
+    private fun missionCommand() = Commands.literal("mission")
+        .then(Commands.literal("show")
+            .then(Commands.argument("color", StringArgumentType.string())
+                .then(Commands.argument("icon", StringArgumentType.word())
+                    .suggests { _, builder ->
+                        SharedSuggestionProvider.suggest(
+                            listOf("none", "mystrix:textures/gui/icons/reunion.png"),
+                            builder
+                        )
+                    }
+                    .then(Commands.argument("title", StringArgumentType.string())
+                        .then(Commands.argument("description", StringArgumentType.greedyString()).executes { ctx ->
+                            val colorRaw = StringArgumentType.getString(ctx, "color")
+                            val color = parseMissionColor(colorRaw)
+                            if (color == null) {
+                                ctx.source.sendFailure(Component.literal(
+                                    "§cColor inválido. Usa RRGGBB o white|green|red|blue|yellow|purple|cyan|orange."
+                                ))
+                                return@executes 0
+                            }
+
+                            val iconRaw = StringArgumentType.getString(ctx, "icon")
+                            val icon = if (iconRaw.equals("none", ignoreCase = true)) {
+                                ResourceLocation.fromNamespaceAndPath("mystrixcore", "none")
+                            } else {
+                                ResourceLocation.tryParse(iconRaw)
+                            }
+                            if (icon == null) {
+                                ctx.source.sendFailure(Component.literal(
+                                    "§cIcono inválido. Usa none o namespace:ruta.png"
+                                ))
+                                return@executes 0
+                            }
+
+                            val title = StringArgumentType.getString(ctx, "title")
+                            val description = StringArgumentType.getString(ctx, "description")
+                            CoreServerState.setMissionNotice(
+                                ctx.source.server,
+                                title,
+                                description,
+                                color,
+                                icon
+                            )
+                            ctx.source.sendSuccess({
+                                Component.literal("§aMission Notice actualizado para todos los clientes.")
+                            }, false)
+                            1
+                        })))))
+        .then(Commands.literal("enabled")
+            .then(Commands.argument("value", BoolArgumentType.bool()).executes { ctx ->
+                val enabled = BoolArgumentType.getBool(ctx, "value")
+                CoreServerState.setMissionNoticeEnabled(ctx.source.server, enabled)
+                ctx.source.sendSuccess({
+                    Component.literal("§aMission Notice -> ${if (enabled) "ON" else "OFF"} global.")
+                }, false)
+                1
+            }))
+        .then(Commands.literal("clear").executes { ctx ->
+            CoreServerState.clearMissionNotice(ctx.source.server)
+            ctx.source.sendSuccess({ Component.literal("§aMission Notice eliminado.") }, false)
+            1
+        })
+        .then(Commands.literal("status").executes { ctx ->
+            ctx.source.sendSuccess({
+                Component.literal("§dMission Notice §7${CoreServerState.missionNoticeStatus(ctx.source.server)}")
+            }, false)
+            1
+        })
+
+    private fun parseMissionColor(raw: String): Int? {
+        val normalized = raw.trim().lowercase().removePrefix("#")
+        val named = when (normalized) {
+            "white" -> 0xFFFFFF
+            "green" -> 0x00FF66
+            "red" -> 0xFF4040
+            "blue" -> 0x4A8CFF
+            "yellow" -> 0xFFE65A
+            "purple", "violet" -> 0xC06CFF
+            "cyan" -> 0x40E8FF
+            "orange" -> 0xFF9A3D
+            else -> null
+        }
+        if (named != null) return named
+        if (!normalized.matches(Regex("[0-9a-f]{6}"))) return null
+        return normalized.toIntOrNull(16)
     }
 
     private fun reloadConfig(source: net.minecraft.commands.CommandSourceStack): Int {

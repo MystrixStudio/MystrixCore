@@ -136,7 +136,7 @@ val generateCoreDistDescriptors by tasks.registering {
                 "main": [{ "value": "com.mystrixcore.MystrixCore", "adapter": "kotlin" }]
               },
               "depends": {
-                "fabricloader": ">=0.19.5",
+                "fabricloader": ">=0.19.3",
                 "minecraft": "~1.21.1",
                 "java": ">=21",
                 "fabric-api": "*",
@@ -162,7 +162,7 @@ val generateCoreDistDescriptors by tasks.registering {
               },
               "mixins": [{ "config": "mystrixcore.client.mixins.json", "environment": "client" }],
               "depends": {
-                "fabricloader": ">=0.19.5",
+                "fabricloader": ">=0.19.3",
                 "minecraft": "~1.21.1",
                 "java": ">=21",
                 "fabric-api": "*",
@@ -228,6 +228,15 @@ val verifyCoreArtifacts by tasks.registering {
         }
         check(clientEntries.any { it.endsWith("MystrixCoreClient.class") }) {
             "MystrixCore client artifact is missing its client entrypoint"
+        }
+        check(clientEntries.any { it.endsWith("MissionNoticeHud.class") }) {
+            "MystrixCore client artifact is missing MissionNoticeHud"
+        }
+        check(clientEntries.any { it.endsWith("MissionNoticeController.class") }) {
+            "MystrixCore client artifact is missing the O-key mission controller"
+        }
+        check(serverEntries.none { it.endsWith("MissionNoticeHud.class") || it.endsWith("MissionNoticeController.class") }) {
+            "MystrixCore server artifact contains mission client presentation classes"
         }
         check(textEntry(server, "fabric.mod.json").contains("\"environment\": \"server\"")) {
             "MystrixCore server descriptor environment mismatch"

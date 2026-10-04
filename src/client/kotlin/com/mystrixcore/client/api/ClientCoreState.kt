@@ -14,6 +14,15 @@ object ClientCoreState {
     @Volatile var waitingNames: List<String> = emptyList()
     @Volatile var missionTitle: String = ""
     @Volatile var missionTitleUntilMs: Long = 0L
+
+    @Volatile var missionNoticeEnabled: Boolean = false
+    @Volatile var missionNoticeTitle: String = ""
+    @Volatile var missionNoticeDescription: String = ""
+    @Volatile var missionNoticeColorRgb: Int = 0x00FF66
+    @Volatile var missionNoticeIcon: String = ""
+    @Volatile var missionNoticeUpdatedAtMs: Long = 0L
+    @Volatile var missionNoticeLocalHidden: Boolean = false
+
     @Volatile var lockedPerspective: CorePerspective? = null
 
     val vanishedPlayers: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
@@ -31,6 +40,13 @@ object ClientCoreState {
         waitingNames = emptyList()
         missionTitle = ""
         missionTitleUntilMs = 0L
+        missionNoticeEnabled = false
+        missionNoticeTitle = ""
+        missionNoticeDescription = ""
+        missionNoticeColorRgb = 0x00FF66
+        missionNoticeIcon = ""
+        missionNoticeUpdatedAtMs = 0L
+        missionNoticeLocalHidden = false
         lockedPerspective = null
         vanishedPlayers.clear()
         pvpBiomes.clear()

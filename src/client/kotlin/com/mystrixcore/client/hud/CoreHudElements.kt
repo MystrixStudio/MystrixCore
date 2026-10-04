@@ -11,6 +11,7 @@ import kotlin.math.max
 object CoreHudElements {
     fun registerAll() {
         MystrixHud.register(WaitingHud)
+        MystrixHud.register(MissionNoticeHud)
         MystrixHud.register(MissionTitleHud)
         MystrixHud.register(PvpHud)
     }
