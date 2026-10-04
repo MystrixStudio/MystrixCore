@@ -25,6 +25,9 @@ object ClientCoreState {
 
     @Volatile var lockedPerspective: CorePerspective? = null
 
+    @Volatile var minecraftPolicyBypass: Boolean = false
+    val blockedMinecraftFeatures: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     val vanishedPlayers: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
     val pvpBiomes: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val syncedConfigs: MutableMap<String, String> = ConcurrentHashMap()
@@ -48,6 +51,8 @@ object ClientCoreState {
         missionNoticeUpdatedAtMs = 0L
         missionNoticeLocalHidden = false
         lockedPerspective = null
+        minecraftPolicyBypass = false
+        blockedMinecraftFeatures.clear()
         vanishedPlayers.clear()
         pvpBiomes.clear()
         syncedConfigs.clear()

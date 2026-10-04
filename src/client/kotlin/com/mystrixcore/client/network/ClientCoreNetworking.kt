@@ -81,6 +81,13 @@ object ClientCoreNetworking {
                 ClientCoreState.missionNoticeIcon = obj.get("icon")?.asString ?: ""
                 ClientCoreState.missionNoticeUpdatedAtMs = System.currentTimeMillis()
             }
+            "mystrixcore:minecraft_policy" -> {
+                ClientCoreState.minecraftPolicyBypass = obj.get("bypass")?.asBoolean ?: false
+                ClientCoreState.blockedMinecraftFeatures.clear()
+                obj.getAsJsonArray("blocked")?.forEach {
+                    ClientCoreState.blockedMinecraftFeatures.add(it.asString)
+                }
+            }
             "mystrixcore:perspective" -> {
                 val perspective = CorePerspective.valueOf(obj["value"].asString)
                 val locked = obj["locked"].asBoolean

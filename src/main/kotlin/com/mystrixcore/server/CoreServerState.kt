@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mystrixcore.api.CorePerspective
 import com.mystrixcore.api.CoreStage
+import com.mystrixcore.control.MinecraftControlPolicy
 import com.mystrixcore.network.CoreNetworking
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
@@ -27,6 +28,7 @@ object CoreServerState {
         var missionNoticeColorRgb: Int = 0x00FF66,
         var missionNoticeIcon: String = "",
         var missionNoticeUpdatedAtMs: Long = 0L,
+        val blockedMinecraftFeatures: MutableSet<String> = linkedSetOf(),
         val vanished: MutableSet<String> = linkedSetOf(),
         val pvpBiomes: MutableSet<String> = linkedSetOf(),
         val configs: MutableMap<String, String> = linkedMapOf()
@@ -47,6 +49,7 @@ object CoreServerState {
         CoreNetworking.send(player, "stage", JsonObject().apply { addProperty("value", s.stage.name) }.toString())
         sendWaiting(player, s)
         sendMissionNotice(player, s)
+        sendMinecraftPolicy(player, s)
         sendVanishSnapshot(player, s)
         sendPvpBiomes(player, s)
         s.configs.forEach { (namespace, json) ->
@@ -163,6 +166,45 @@ object CoreServerState {
     }
 
     @JvmStatic
+    fun setMinecraftFeatureBlocked(server: MinecraftServer, featureRaw: String, blocked: Boolean): Boolean {
+        val feature = MinecraftControlPolicy.normalize(featureRaw) ?: return false
+        val s = state(server)
+
+        if (feature == "all") {
+            if (blocked) {
+                s.blockedMinecraftFeatures.clear()
+                s.blockedMinecraftFeatures.addAll(MinecraftControlPolicy.FEATURES)
+            } else {
+                s.blockedMinecraftFeatures.clear()
+            }
+        } else {
+            if (blocked) s.blockedMinecraftFeatures.add(feature)
+            else s.blockedMinecraftFeatures.remove(feature)
+        }
+
+        syncMinecraftPolicy(server, s)
+        return true
+    }
+
+    @JvmStatic
+    fun resetMinecraftPolicy(server: MinecraftServer) {
+        val s = state(server)
+        s.blockedMinecraftFeatures.clear()
+        syncMinecraftPolicy(server, s)
+    }
+
+    @JvmStatic
+    fun minecraftPolicyStatus(server: MinecraftServer): String {
+        val blocked = state(server).blockedMinecraftFeatures
+        return if (blocked.isEmpty()) "sin bloqueos" else blocked.sorted().joinToString(", ")
+    }
+
+    @JvmStatic
+    fun syncMinecraftPolicy(server: MinecraftServer) {
+        syncMinecraftPolicy(server, state(server))
+    }
+
+    @JvmStatic
     fun syncConfig(server: MinecraftServer, namespace: String, json: String) {
         require(namespace.matches(Regex("[a-z0-9_.-]{1,64}"))) { "Invalid config namespace" }
         require(json.length <= 200_000) { "Config payload too large" }
@@ -201,6 +243,19 @@ object CoreServerState {
     private fun sendVanishSnapshot(player: ServerPlayer, s: State) {
         CoreNetworking.send(player, "vanish_snapshot", JsonObject().apply {
             add("uuids", JsonArray().apply { s.vanished.forEach { add(it) } })
+        }.toString())
+    }
+
+    private fun syncMinecraftPolicy(server: MinecraftServer, s: State) {
+        server.playerList.players.forEach { sendMinecraftPolicy(it, s) }
+    }
+
+    private fun sendMinecraftPolicy(player: ServerPlayer, s: State) {
+        CoreNetworking.send(player, "minecraft_policy", JsonObject().apply {
+            addProperty("bypass", player.createCommandSourceStack().hasPermission(2))
+            add("blocked", JsonArray().apply {
+                s.blockedMinecraftFeatures.sorted().forEach { add(it) }
+            })
         }.toString())
     }
 
