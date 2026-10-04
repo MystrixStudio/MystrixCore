@@ -34,15 +34,15 @@
     }
   ],
   "depends": {
-    "fabricloader": ">=0.19.5",
+    "fabricloader": ">=0.19.3",
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*",
     "fabric-language-kotlin": "*",
-    "mystrixassets": ">=1.0.0",
-    "owo": ">=0.12.15.4"
+    "owo": ">=0.12.15"
   },
   "suggests": {
-    "veil": ">=4.5.0"
+    "veil": ">=4.1.4",
+    "mystrixassets": ">=1.0.0"
   }
 }
