@@ -7,7 +7,9 @@
     "PlayerTabOverlayMixin",
     "OptionsMixin",
     "CameraMixin",
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "KeyboardHandlerMixin",
+    "KeyMappingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

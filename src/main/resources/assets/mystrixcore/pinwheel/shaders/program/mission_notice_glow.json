@@ -1,0 +1,11 @@
+{
+  "vertex": "mystrixcore:mission_notice_glow",
+  "fragment": "mystrixcore:mission_notice_glow",
+  "blend": {
+    "func": "ADD",
+    "srcrgb": "SRC_ALPHA",
+    "dstrgb": "ONE",
+    "srcalpha": "ONE",
+    "dstalpha": "ONE_MINUS_SRC_ALPHA"
+  }
+}

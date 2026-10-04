@@ -6,6 +6,7 @@ import com.mystrixcore.server.CoreCommands
 import com.mystrixcore.server.CoreDiagnostics
 import com.mystrixcore.server.CoreServerState
 import com.mystrixcore.server.CoreRuntime
+import com.mystrixcore.server.HudLayoutService
 import com.mystrixcore.timer.TimerModule
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
@@ -26,12 +27,14 @@ object MystrixCore : ModInitializer {
 
         CoreNetworking.registerPayloadTypes()
         CoreNetworking.registerServerReceiver()
+        HudLayoutService.initialize()
         CoreRuntime.initialize()
         CoreCommands.register()
         TimerModule.initialize()
 
         ServerPlayConnectionEvents.JOIN.register { handler, _, _ ->
             CoreServerState.syncAllTo(handler.player)
+            HudLayoutService.syncTo(handler.player)
         }
         ServerPlayConnectionEvents.DISCONNECT.register { handler, _ ->
             MystrixCoreApi.i18n().clearPlayer(handler.player.uuid)
@@ -42,6 +45,7 @@ object MystrixCore : ModInitializer {
             MystrixCoreApi.bootstrapCoreServices()
             CoreNetworking.resetSessionState()
             MystrixCoreApi.storage().attach(server)
+            HudLayoutService.attach(server)
             val cfg = MystrixCoreApi.config().reload()
             MystrixCoreApi.i18n().defaultLocale(cfg.defaultLanguage)
             MystrixCoreApi.recovery().setMaxPayloadBytes(cfg.recovery.maxPayloadBytes)
@@ -52,6 +56,7 @@ object MystrixCore : ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register { server ->
             CoreServerState.clear(server)
             MystrixCoreApi.audit().attach(null)
+            HudLayoutService.detach(server)
             MystrixCoreApi.storage().detach()
             CoreNetworking.resetSessionState()
             // Do not clear the service/module registries: Fabric mods stay loaded across an
@@ -59,7 +64,7 @@ object MystrixCore : ModInitializer {
         }
 
         LOGGER.info(
-            "MystrixCore initialized: API {} / protocol {} / event-driven shared services ready",
+            "MystrixCore initialized: API {} / protocol {} / MystrixAssets-backed runtime ready",
             MystrixCoreApi.API_VERSION,
             CoreNetworking.PROTOCOL_VERSION
         )

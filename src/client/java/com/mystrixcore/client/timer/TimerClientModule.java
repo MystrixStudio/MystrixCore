@@ -4,7 +4,6 @@ import com.mystrixcore.timer.network.ScopedTimerSyncPayload;
 import com.mystrixcore.timer.network.TimerSyncPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 
 public final class TimerClientModule {
     private TimerClientModule() {
@@ -16,6 +15,5 @@ public final class TimerClientModule {
         ClientPlayNetworking.registerGlobalReceiver(ScopedTimerSyncPayload.TYPE, (payload, context) ->
                 TimerHudRenderer.applyScoped(payload));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> TimerHudRenderer.clear());
-        HudRenderCallback.EVENT.register(TimerHudRenderer::render);
     }
 }

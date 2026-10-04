@@ -9,10 +9,14 @@ import com.mystrixcore.api.MystrixCoreApi
 import com.mystrixcore.client.api.ClientCoreState
 import com.mystrixcore.client.camera.CameraLockController
 import com.mystrixcore.client.cinematic.CinematicController
+import com.mystrixcore.client.hud.MystrixHud
+import com.mystrixcore.client.hud.ClientHudLayout
+import com.mystrixcore.client.hud.HudLayoutEditorScreen
 import com.mystrixcore.network.CoreC2SPayload
 import com.mystrixcore.network.CoreNetworking
 import com.mystrixcore.network.CoreS2CPayload
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
+import net.minecraft.client.Minecraft
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -23,12 +27,20 @@ object ClientCoreNetworking {
 
     fun registerReceiver() {
         ClientPlayNetworking.registerGlobalReceiver(CoreS2CPayload.TYPE) { payload, _ ->
-            val action = try { CoreNetworking.normalizeAction(payload.action) } catch (_: Throwable) { return@registerGlobalReceiver }
+            val action = try {
+                CoreNetworking.normalizeAction(payload.action)
+            } catch (t: Throwable) {
+                ClientCoreState.recordNetworkError("invalid_action", t)
+                return@registerGlobalReceiver
+            }
+
+            ClientCoreState.recordNetworkAction(action)
             try {
                 if (!handleBuiltin(action, payload.json)) {
                     customHandlers[action]?.accept(payload.json)
                 }
             } catch (t: Throwable) {
+                ClientCoreState.recordNetworkError(action, t)
                 MystrixCore.LOGGER.error("S2C handler '{}' failed", action, t)
             }
         }
@@ -44,6 +56,9 @@ object ClientCoreNetworking {
     fun unregisterCustomHandler(action: String) {
         customHandlers.remove(CoreNetworking.normalizeAction(action))
     }
+
+    @JvmStatic
+    fun registeredCustomActions(): List<String> = customHandlers.keys().toList().sorted()
 
     @JvmStatic
     fun send(action: String, json: String = "{}") {
@@ -63,15 +78,43 @@ object ClientCoreNetworking {
                     addProperty("api", MystrixCoreApi.API_VERSION.toString())
                 }.toString())
             }
-            "mystrixcore:stage" -> ClientCoreState.stage = CoreStage.valueOf(obj["value"].asString)
+            "mystrixcore:stage" -> {
+                val next = CoreStage.valueOf(obj["value"].asString)
+                if (ClientCoreState.stage != next) ClientCoreState.stageChangedAtMs = System.currentTimeMillis()
+                ClientCoreState.stage = next
+            }
             "mystrixcore:waiting" -> {
-                ClientCoreState.waitingCurrent = obj["current"].asInt
-                ClientCoreState.waitingMax = obj["max"].asInt
-                ClientCoreState.waitingNames = obj["names"].asJsonArray.map { it.asString }
+                ClientCoreState.waitingCurrent = obj.get("current")?.asInt?.coerceAtLeast(0) ?: 0
+                ClientCoreState.waitingMax = obj.get("max")?.asInt?.coerceAtLeast(0) ?: 0
+                ClientCoreState.waitingNames = obj.getAsJsonArray("names")?.map { it.asString } ?: emptyList()
+                ClientCoreState.waitingVisible = obj.get("visible")?.asBoolean ?: true
+                ClientCoreState.waitingGroupPlayer = obj.get("groupPlayer")?.asBoolean ?: true
+                ClientCoreState.waitingPlayersLeft = obj.get("playersLeft")?.asInt?.coerceAtLeast(0)
+                    ?: (ClientCoreState.waitingMax - ClientCoreState.waitingCurrent).coerceAtLeast(0)
+                ClientCoreState.waitingUpdatedAtMs = System.currentTimeMillis()
             }
             "mystrixcore:mission_title" -> {
-                ClientCoreState.missionTitle = obj["text"].asString
-                ClientCoreState.missionTitleUntilMs = System.currentTimeMillis() + obj["durationMs"].asLong
+                val now = System.currentTimeMillis()
+                val duration = obj.get("durationMs")?.asLong?.coerceIn(0L, 300_000L) ?: 4000L
+                ClientCoreState.missionTitle = obj.get("text")?.asString ?: ""
+                ClientCoreState.missionTitleStartedAtMs = now
+                ClientCoreState.missionTitleUntilMs = now + duration
+            }
+            "mystrixcore:mission_notice" -> {
+                ClientCoreState.missionNoticeEnabled = obj.get("enabled")?.asBoolean ?: false
+                ClientCoreState.missionNoticeTitle = obj.get("title")?.asString ?: ""
+                ClientCoreState.missionNoticeDescription = obj.get("description")?.asString ?: ""
+                ClientCoreState.missionNoticeColorRgb = obj.get("color")?.asInt?.and(0xFFFFFF) ?: 0x00FF66
+                ClientCoreState.missionNoticeIcon = obj.get("icon")?.asString ?: ""
+                ClientCoreState.missionNoticeUpdatedAtMs = System.currentTimeMillis()
+            }
+            "mystrixcore:minecraft_policy" -> {
+                ClientCoreState.minecraftPolicyBypass = obj.get("bypass")?.asBoolean ?: false
+                ClientCoreState.blockedMinecraftFeatures.clear()
+                obj.getAsJsonArray("blocked")?.forEach { ClientCoreState.blockedMinecraftFeatures.add(it.asString) }
+            }
+            "mystrixcore:window_status" -> {
+                ClientCoreState.windowStatusEnabled = obj.get("enabled")?.asBoolean ?: false
             }
             "mystrixcore:perspective" -> {
                 val perspective = CorePerspective.valueOf(obj["value"].asString)
@@ -92,8 +135,22 @@ object ClientCoreNetworking {
                 obj["biomes"].asJsonArray.forEach { ClientCoreState.pvpBiomes.add(it.asString) }
             }
             "mystrixcore:config" -> ClientCoreState.syncedConfigs[obj["namespace"].asString] = obj["json"].asString
+            "mystrixcore:hud_layout" -> ClientHudLayout.applyJson(json)
+            "mystrixcore:hud_editor_open" -> Minecraft.getInstance().execute {
+                Minecraft.getInstance().setScreen(HudLayoutEditorScreen())
+            }
             "mystrixcore:cinematic_start" -> CinematicController.start(json)
             "mystrixcore:cinematic_stop" -> CinematicController.stop()
+            "mystrixcore:hud_control" -> {
+                when (obj.get("op")?.asString ?: "") {
+                    "set" -> {
+                        val id = obj.get("id")?.asString ?: return true
+                        val enabled = obj.get("enabled")?.asBoolean ?: true
+                        MystrixHud.setEnabled(id, enabled)
+                    }
+                    "reset" -> MystrixHud.resetSessionFaults()
+                }
+            }
             else -> return false
         }
         return true

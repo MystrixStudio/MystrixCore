@@ -15,10 +15,12 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Renders legacy global timers and region-scoped timers without two HUDs fighting each other. */
+/**
+ * Renders the active timer. Global and region-scoped timers share the same view so they never
+ * overlap; scoped timers have visual priority while the player belongs to them.
+ */
 public final class TimerHudRenderer {
-    private static final int TOP_OFFSET = 4;
-    private static final int TEXT_COLOR = 0xFFFFFFFF;
+    private static final int TOP_OFFSET = 8;
 
     private static TimerSyncPayload.DisplayState globalState = TimerSyncPayload.DisplayState.HIDDEN;
     private static int globalSeconds;
@@ -30,8 +32,7 @@ public final class TimerHudRenderer {
     private static int lastFormattedSeconds = Integer.MIN_VALUE;
     private static String cachedText = "00:00";
 
-    private TimerHudRenderer() {
-    }
+    private TimerHudRenderer() {}
 
     public static void apply(TimerSyncPayload payload) {
         stopCurrentSound();
@@ -49,7 +50,12 @@ public final class TimerHudRenderer {
         if (payload.state() == TimerSyncPayload.DisplayState.HIDDEN) {
             scoped.remove(id);
         } else {
-            scoped.put(id, new ScopedView(payload.state(), Math.max(0, payload.secondsRemaining()), ++touchSequence, System.nanoTime()));
+            scoped.put(id, new ScopedView(
+                    payload.state(),
+                    Math.max(0, payload.secondsRemaining()),
+                    ++touchSequence,
+                    System.nanoTime()
+            ));
         }
         invalidateTextCache();
         playCue(payload.soundCue());
@@ -65,20 +71,35 @@ public final class TimerHudRenderer {
         invalidateTextCache();
     }
 
+    public static boolean isVisible() {
+        return globalState != TimerSyncPayload.DisplayState.HIDDEN || !scoped.isEmpty();
+    }
+
     public static void render(GuiGraphics graphics, DeltaTracker tickCounter) {
+        renderAt(graphics, tickCounter, TOP_OFFSET);
+    }
+
+    public static void renderAt(GuiGraphics graphics, DeltaTracker tickCounter, int topOffset) {
+        renderAt(graphics, tickCounter, graphics.guiWidth() / 2, topOffset);
+    }
+
+    public static void renderAt(GuiGraphics graphics, DeltaTracker tickCounter, int centerX, int topOffset) {
         View view = activeView();
         if (view.state == TimerSyncPayload.DisplayState.HIDDEN) return;
+
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.options.hideGui) return;
 
         if (view.seconds != lastFormattedSeconds) {
-            cachedText = (view.state == TimerSyncPayload.DisplayState.PAUSED ? "PAUSA · " : "") + formatDuration(view.seconds);
+            cachedText = formatDuration(view.seconds);
             lastFormattedSeconds = view.seconds;
         }
 
         Font font = minecraft.font;
-        int x = (graphics.guiWidth() - font.width(cachedText)) / 2;
-        graphics.drawString(font, cachedText, x, TOP_OFFSET, TEXT_COLOR, true);
+        int half = Math.max(3, font.width(cachedText) / 2 + 3);
+        int clampedX = Math.max(half, Math.min(graphics.guiWidth() - half, centerX));
+        int clampedY = Math.max(2, Math.min(graphics.guiHeight() - 12, topOffset));
+        graphics.drawCenteredString(font, cachedText, clampedX, clampedY, 0xFFFFFFFF);
     }
 
     private static View activeView() {
@@ -87,21 +108,23 @@ public final class TimerHudRenderer {
             if (selected == null || candidate.touched > selected.touched) selected = candidate;
         }
         if (selected != null) {
-            int seconds = selected.seconds;
-            if (selected.state == TimerSyncPayload.DisplayState.RUNNING && seconds > 0) {
-                long elapsedNanos = Math.max(0L, System.nanoTime() - selected.receivedAtNanos);
-                long elapsedSeconds = elapsedNanos / 1_000_000_000L;
-                seconds = (int) Math.max(0L, (long) seconds - elapsedSeconds);
-            }
+            int seconds = interpolate(selected.state, selected.seconds, selected.receivedAtNanos);
             return new View(selected.state, seconds);
         }
-        int seconds = globalSeconds;
-        if (globalState == TimerSyncPayload.DisplayState.RUNNING && seconds > 0 && globalReceivedAtNanos > 0L) {
-            long elapsedNanos = Math.max(0L, System.nanoTime() - globalReceivedAtNanos);
-            long elapsedSeconds = elapsedNanos / 1_000_000_000L;
-            seconds = (int) Math.max(0L, (long) seconds - elapsedSeconds);
+        return new View(globalState, interpolate(globalState, globalSeconds, globalReceivedAtNanos));
+    }
+
+    private static int interpolate(TimerSyncPayload.DisplayState state, int baseSeconds, long receivedAtNanos) {
+        if (receivedAtNanos <= 0L) return baseSeconds;
+        long elapsedNanos = Math.max(0L, System.nanoTime() - receivedAtNanos);
+        long elapsedSeconds = elapsedNanos / 1_000_000_000L;
+        if (state == TimerSyncPayload.DisplayState.RUNNING) {
+            return (int) Math.max(0L, (long) baseSeconds - elapsedSeconds);
         }
-        return new View(globalState, seconds);
+        if (state == TimerSyncPayload.DisplayState.STOPWATCH_RUNNING) {
+            return (int) Math.min(Integer.MAX_VALUE, (long) baseSeconds + elapsedSeconds);
+        }
+        return baseSeconds;
     }
 
     private static void invalidateTextCache() {

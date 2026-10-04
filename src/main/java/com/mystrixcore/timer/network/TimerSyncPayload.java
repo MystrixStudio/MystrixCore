@@ -5,6 +5,10 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
+/**
+ * Global timer HUD state. The integer value is a displayed second counter:
+ * countdown modes count down, stopwatch modes count up and stopped modes stay fixed.
+ */
 public record TimerSyncPayload(DisplayState state, int secondsRemaining, SoundCue soundCue)
         implements CustomPacketPayload {
 
@@ -42,6 +46,10 @@ public record TimerSyncPayload(DisplayState state, int secondsRemaining, SoundCu
         HIDDEN,
         RUNNING,
         PAUSED,
+        COUNTDOWN_STOPPED,
+        STOPWATCH_RUNNING,
+        STOPWATCH_PAUSED,
+        STOPWATCH_STOPPED,
         FINISHED
     }
 
