@@ -84,6 +84,10 @@ class HudLayoutEditorScreen : BaseOwoScreen<FlowLayout>(Component.literal("Mystr
         rootComponent.child(controls)
     }
 
+    override fun renderBackground(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        // Keep the world sharp while the HUD editor is open. Vanilla Screen would blur it here.
+    }
+
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         graphics.fill(0, 0, width, height, 0x33000000)
         drawPreview(graphics)
