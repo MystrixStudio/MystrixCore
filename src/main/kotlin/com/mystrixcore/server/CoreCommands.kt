@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mystrixcore.api.CorePerspective
 import com.mystrixcore.api.MystrixCoreApi
+import com.mystrixcore.control.MinecraftControlPolicy
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.minecraft.commands.Commands
 import net.minecraft.commands.SharedSuggestionProvider
@@ -49,6 +50,7 @@ object CoreCommands {
                         })))
                 .then(missionTitleCommand())
                 .then(missionCommand())
+                .then(minecraftPolicyCommand())
                 .then(Commands.literal("camera")
                     .then(Commands.argument("perspective", StringArgumentType.word())
                         .then(Commands.argument("locked", BoolArgumentType.bool()).executes { ctx ->
@@ -92,9 +94,72 @@ object CoreCommands {
                     .then(Commands.literal("repair").executes { ctx -> runDiagnostics(ctx.source, true) }))
                 .then(Commands.literal("reload").executes { ctx -> reloadConfig(ctx.source) })
                 .then(missionTitleCommand())
-                .then(missionCommand()))
+                .then(missionCommand())
+                .then(minecraftPolicyCommand()))
         }
     }
+
+    private fun minecraftPolicyCommand() = Commands.literal("minecraft")
+        .then(Commands.literal("list").executes { ctx ->
+            ctx.source.sendSuccess({
+                Component.literal("§dFunciones bloqueables: §f${MinecraftControlPolicy.FEATURES.joinToString(", ")} §8| §fall")
+            }, false)
+            1
+        })
+        .then(Commands.literal("disable")
+            .then(Commands.argument("feature", StringArgumentType.word())
+                .suggests { _, builder ->
+                    SharedSuggestionProvider.suggest(MinecraftControlPolicy.FEATURES + "all", builder)
+                }
+                .executes { ctx ->
+                    val feature = StringArgumentType.getString(ctx, "feature")
+                    if (!CoreServerState.setMinecraftFeatureBlocked(ctx.source.server, feature, true)) {
+                        ctx.source.sendFailure(Component.literal("§cFunción desconocida: $feature"))
+                        return@executes 0
+                    }
+                    ctx.source.sendSuccess({
+                        Component.literal("§aMinecraft function '$feature' -> DISABLED para no-OP.")
+                    }, false)
+                    1
+                }))
+        .then(Commands.literal("enable")
+            .then(Commands.argument("feature", StringArgumentType.word())
+                .suggests { _, builder ->
+                    SharedSuggestionProvider.suggest(MinecraftControlPolicy.FEATURES + "all", builder)
+                }
+                .executes { ctx ->
+                    val feature = StringArgumentType.getString(ctx, "feature")
+                    if (!CoreServerState.setMinecraftFeatureBlocked(ctx.source.server, feature, false)) {
+                        ctx.source.sendFailure(Component.literal("§cFunción desconocida: $feature"))
+                        return@executes 0
+                    }
+                    ctx.source.sendSuccess({
+                        Component.literal("§aMinecraft function '$feature' -> ENABLED.")
+                    }, false)
+                    1
+                }))
+        .then(Commands.literal("reset").executes { ctx ->
+            CoreServerState.resetMinecraftPolicy(ctx.source.server)
+            ctx.source.sendSuccess({
+                Component.literal("§aPolítica Minecraft restablecida: sin bloqueos.")
+            }, false)
+            1
+        })
+        .then(Commands.literal("sync").executes { ctx ->
+            CoreServerState.syncMinecraftPolicy(ctx.source.server)
+            ctx.source.sendSuccess({
+                Component.literal("§aPolítica Minecraft resincronizada; bypass OP actualizado.")
+            }, false)
+            1
+        })
+        .then(Commands.literal("status").executes { ctx ->
+            ctx.source.sendSuccess({
+                Component.literal(
+                    "§dMinecraft policy §7blocked=§f${CoreServerState.minecraftPolicyStatus(ctx.source.server)} §8| §aOP bypass"
+                )
+            }, false)
+            1
+        })
 
     private fun missionTitleCommand() = Commands.literal("missiontitle")
         .then(Commands.argument("targets", EntityArgument.players())
