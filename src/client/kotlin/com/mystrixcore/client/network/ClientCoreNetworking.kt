@@ -73,6 +73,14 @@ object ClientCoreNetworking {
                 ClientCoreState.missionTitle = obj["text"].asString
                 ClientCoreState.missionTitleUntilMs = System.currentTimeMillis() + obj["durationMs"].asLong
             }
+            "mystrixcore:mission_notice" -> {
+                ClientCoreState.missionNoticeEnabled = obj.get("enabled")?.asBoolean ?: false
+                ClientCoreState.missionNoticeTitle = obj.get("title")?.asString ?: ""
+                ClientCoreState.missionNoticeDescription = obj.get("description")?.asString ?: ""
+                ClientCoreState.missionNoticeColorRgb = obj.get("color")?.asInt?.and(0xFFFFFF) ?: 0x00FF66
+                ClientCoreState.missionNoticeIcon = obj.get("icon")?.asString ?: ""
+                ClientCoreState.missionNoticeUpdatedAtMs = System.currentTimeMillis()
+            }
             "mystrixcore:perspective" -> {
                 val perspective = CorePerspective.valueOf(obj["value"].asString)
                 val locked = obj["locked"].asBoolean
