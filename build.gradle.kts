@@ -235,6 +235,18 @@ val verifyCoreArtifacts by tasks.registering {
         check(clientEntries.any { it.endsWith("MissionNoticeController.class") }) {
             "MystrixCore client artifact is missing the O-key mission controller"
         }
+        check(clientEntries.any { it.endsWith("MinecraftControlPolicyClient.class") }) {
+            "MystrixCore client artifact is missing Minecraft control policy client"
+        }
+        check(clientEntries.any { it.endsWith("KeyboardHandlerMixin.class") }) {
+            "MystrixCore client artifact is missing keyboard policy mixin"
+        }
+        check(clientEntries.any { it.endsWith("KeyMappingMixin.class") }) {
+            "MystrixCore client artifact is missing key-mapping policy mixin"
+        }
+        check(serverEntries.none { it.endsWith("MinecraftControlPolicyClient.class") || it.endsWith("KeyboardHandlerMixin.class") || it.endsWith("KeyMappingMixin.class") }) {
+            "MystrixCore server artifact contains Minecraft client-control classes"
+        }
         check(serverEntries.none { it.endsWith("MissionNoticeHud.class") || it.endsWith("MissionNoticeController.class") }) {
             "MystrixCore server artifact contains mission client presentation classes"
         }
